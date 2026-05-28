@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: soul-society-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: NODE_ENV
+        value: production
+      # Browser origin allowed by CORS (your Vercel frontend URL).
+      - key: FRONTEND_URL
+        sync: false

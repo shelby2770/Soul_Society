@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { Button } from "../components/ui/button";
+import { Button } from "../components/ui/Button";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "../contexts/ToastContext";
 import { API_URL } from "../utils/api";
 
 const AssignedPatients = () => {

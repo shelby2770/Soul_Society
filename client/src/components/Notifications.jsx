@@ -202,15 +202,13 @@ const Notifications = () => {
     try {
       // Get the auth token from localStorage
       const token = localStorage.getItem("token");
-      let response;
-
       try {
         // Try authenticated endpoint first
         if (token) {
           console.log(
             "Using authenticated endpoint to mark notification as read"
           );
-          response = await axios.put(
+          await axios.put(
             `${API_URL}/api/notifications/read/${notificationId}`,
             {},
             {
@@ -224,14 +222,14 @@ const Notifications = () => {
           console.log(
             "No token available, using public endpoint to mark notification as read"
           );
-          response = await axios.put(
+          await axios.put(
             `${API_URL}/api/notifications/public/read/${notificationId}`
           );
         }
       } catch (apiError) {
         // If authenticated endpoint fails, try public endpoint
         console.log("Error with primary endpoint, trying public fallback");
-        response = await axios.put(
+        await axios.put(
           `${API_URL}/api/notifications/public/read/${notificationId}`
         );
       }

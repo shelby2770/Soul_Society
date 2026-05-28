@@ -1,13 +1,29 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import axios from "axios";
-import questions from "../assets/question";
 import { API_URL } from "../utils/api";
+import questions from "../assets/question";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Icon } from "../components/ui/Icon";
+import { ProgressRing } from "../components/ui/ProgressRing";
+import { cn } from "../lib/utils";
+
+const URGENCY_BADGE = {
+  immediate: { variant: "rose", label: "Urgent" },
+  high: { variant: "rose", label: "High priority" },
+  medium: { variant: "amber", label: "Recommended" },
+  low: { variant: "brand", label: "Suggested" },
+  none: { variant: "success", label: "Looking good" },
+};
 
 const Survey = () => {
   const { user, userData } = useAuth();
+  const { error: showError } = useToast();
+  const navigate = useNavigate();
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState(Array(questions.length).fill(null));
@@ -17,8 +33,6 @@ const Survey = () => {
   const [loading, setLoading] = useState(false);
   const [surveyResult, setSurveyResult] = useState(null);
   const [error, setError] = useState(null);
-
-  const navigate = useNavigate();
 
   const handleAnswerSelect = (score, index) => {
     setSelectedOption(index);
@@ -34,10 +48,9 @@ const Survey = () => {
 
   const handleNext = () => {
     if (answers[currentQuestion] === null) {
-      alert("Please select an answer before proceeding.");
+      showError("Please select an answer before proceeding.");
       return;
     }
-
     if (currentQuestion < questions.length - 1) {
       setSelectedOption(null);
       setCurrentQuestion(currentQuestion + 1);
@@ -59,8 +72,6 @@ const Survey = () => {
 
   const calculateCategoryScores = (answersArray) => {
     const categories = {};
-
-    // Collect scores by category
     answersArray.forEach((answer) => {
       if (answer && answer.category) {
         if (!categories[answer.category]) {
@@ -76,18 +87,14 @@ const Survey = () => {
         categories[answer.category].count += 1;
       }
     });
-
-    // Calculate averages
     Object.keys(categories).forEach((category) => {
       categories[category].average =
         categories[category].total / categories[category].count;
     });
-
     return categories;
   };
 
   const getRecommendation = (totalScore, categoryScores) => {
-    // Check for crisis indicators first
     if (categoryScores.crisis && categoryScores.crisis.average > 3) {
       return {
         text: "Please seek immediate help from a Psychiatrist.",
@@ -97,16 +104,11 @@ const Survey = () => {
         severityLevel: "severe",
       };
     }
-
-    // Check anxiety levels
     const hasHighAnxiety =
       categoryScores.anxiety && categoryScores.anxiety.average > 3.5;
-
-    // Check mood indicators
     const hasDepression =
       categoryScores.mood && categoryScores.mood.average > 3.5;
 
-    // Determine recommendation based on total score and specific indicators
     if (totalScore > 50 || (hasHighAnxiety && hasDepression)) {
       return {
         text: "You need a Psychiatrist for professional evaluation and possible medication.",
@@ -155,26 +157,18 @@ const Survey = () => {
     setError(null);
 
     try {
-      // Check if all questions are answered
       if (answers.includes(null)) {
-        alert("Please answer all questions before submitting!");
+        showError("Please answer all questions before submitting.");
         setLoading(false);
         return;
       }
 
-      // Calculate total score
       const totalScore = answers.reduce((sum, answer) => sum + answer.score, 0);
-
-      // Calculate category scores
       const categoryScores = calculateCategoryScores(answers);
-
-      // Get recommendation based on scores
       const result = getRecommendation(totalScore, categoryScores);
 
-      // Set recommendation message
       setRecommendation(result.text);
 
-      // Prepare survey result
       const surveyData = {
         userId: userData?._id || user?.uid,
         score: totalScore,
@@ -184,10 +178,8 @@ const Survey = () => {
         completedAt: new Date().toISOString(),
       };
 
-      // Save to state
       setSurveyResult(surveyData);
 
-      // Save to backend if user is authenticated
       if (userData?._id || user?.uid) {
         try {
           const response = await axios.post(
@@ -200,11 +192,9 @@ const Survey = () => {
               },
             }
           );
-
           console.log("Survey saved to backend:", response.data);
         } catch (err) {
           console.error("Error saving survey:", err);
-          // Continue even if saving to backend fails
         }
       }
 
@@ -218,7 +208,6 @@ const Survey = () => {
   };
 
   const goBackToDashboard = () => {
-    // If we have survey results, pass the score to dashboard
     if (surveyResult) {
       localStorage.setItem("lastSurveyScore", surveyResult.score);
       localStorage.setItem(
@@ -229,223 +218,271 @@ const Survey = () => {
     navigate("/");
   };
 
-  // Progress percentage calculation
   const progressPercentage = ((currentQuestion + 1) / questions.length) * 100;
+  const currentAnswered = answers[currentQuestion] !== null;
+  const isLast = currentQuestion === questions.length - 1;
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-indigo-100 py-12 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto">
-        {submitted ? (
-          <div className="bg-white p-8 rounded-xl shadow-lg">
-            <h1 className="text-3xl font-bold text-center text-indigo-700 mb-6">
-              Survey Completed
-            </h1>
-
+  if (submitted) {
+    const urgencyMeta =
+      URGENCY_BADGE[surveyResult?.recommendation?.urgency] ||
+      URGENCY_BADGE.none;
+    return (
+      <div className="min-h-full bg-slate-50">
+        <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 fade-in">
+          <Card className="p-6 sm:p-8">
             {error ? (
-              <div className="bg-red-50 text-red-700 p-4 rounded-lg mb-6">
-                {error}
+              <div className="rounded-xl bg-rose-50 border border-rose-100 p-5 text-center">
+                <div className="mx-auto h-11 w-11 rounded-xl bg-rose-100 text-rose-600 grid place-items-center mb-3">
+                  <Icon name="x" size={18} />
+                </div>
+                <h2 className="text-[18px] font-semibold text-slate-900">
+                  We couldn't process your survey
+                </h2>
+                <p className="mt-1 text-[13px] text-slate-600">{error}</p>
               </div>
             ) : surveyResult ? (
-              <div className="space-y-6">
-                <div className="text-center mb-8">
-                  <div className="inline-flex items-center justify-center w-24 h-24 bg-indigo-100 rounded-full mb-4">
-                    <span className="text-3xl font-bold text-indigo-700">
-                      {surveyResult.score}
-                    </span>
+              <>
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+                  <ProgressRing
+                    value={Math.min(100, surveyResult.score)}
+                    size={140}
+                    stroke={10}
+                    label="Score"
+                  />
+                  <div className="flex-1 min-w-0 text-center sm:text-left">
+                    <Badge variant={urgencyMeta.variant}>
+                      <Icon name="sparkles" size={11} />
+                      {urgencyMeta.label}
+                    </Badge>
+                    <h1 className="mt-3 font-display text-[28px] tracking-tight text-slate-900">
+                      Your assessment is complete
+                    </h1>
+                    <p className="mt-2 text-[14px] text-slate-500 capitalize">
+                      Severity: {surveyResult.recommendation.severityLevel}
+                    </p>
                   </div>
-                  <h2 className="text-xl font-semibold text-gray-800">
-                    Your Mental Health Score
-                  </h2>
-                  <p className="text-gray-500 text-sm mt-1">
-                    Severity: {surveyResult.recommendation.severityLevel}
-                  </p>
                 </div>
 
-                <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
-                  <h3 className="font-semibold text-indigo-800 mb-2">
-                    Recommendation:
-                  </h3>
-                  <p className="text-gray-700">{recommendation}</p>
+                <Card className="mt-6 p-5 bg-brand-50 border-brand-100">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-brand-700">
+                    Recommendation
+                  </div>
+                  <p className="mt-1.5 text-[15px] text-slate-900">
+                    {recommendation}
+                  </p>
                   {surveyResult.recommendation.urgency === "immediate" && (
-                    <p className="text-red-600 font-semibold mt-2">
-                      Please seek help immediately. This is an urgent matter.
+                    <p className="mt-3 text-[13px] text-rose-700 font-medium">
+                      Please seek help immediately. This is urgent.
                     </p>
                   )}
-                </div>
+                </Card>
 
-                <div>
-                  <h3 className="font-semibold text-gray-800 mb-3">
-                    Category Breakdown:
+                <section className="mt-6">
+                  <h3 className="text-[15px] font-semibold text-slate-900 mb-3">
+                    Category breakdown
                   </h3>
                   <div className="space-y-3">
                     {Object.entries(surveyResult.categoryScores).map(
-                      ([category, data]) => (
-                        <div key={category}>
-                          <div className="flex justify-between mb-1">
-                            <span className="text-sm font-medium text-gray-700 capitalize">
-                              {category}
-                            </span>
-                            <span className="text-sm font-medium text-indigo-600">
-                              {data.average.toFixed(1)} / 5
-                            </span>
+                      ([category, data]) => {
+                        const pct = (data.average / 5) * 100;
+                        const tone =
+                          data.average < 2.0
+                            ? "bg-emerald-500"
+                            : data.average < 3.5
+                            ? "bg-amber-500"
+                            : "bg-rose-500";
+                        return (
+                          <div key={category}>
+                            <div className="flex items-center justify-between text-[12px] mb-1">
+                              <span className="text-slate-700 capitalize">
+                                {category}
+                              </span>
+                              <span className="text-slate-400 tabular-nums">
+                                {data.average.toFixed(1)} / 5
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={cn("h-full rounded-full transition-all", tone)}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
                           </div>
-                          <div className="w-full bg-gray-200 rounded-full h-2.5">
-                            <div
-                              className={`h-2.5 rounded-full ${
-                                data.average < 2.0
-                                  ? "bg-green-500"
-                                  : data.average < 3.5
-                                  ? "bg-yellow-500"
-                                  : "bg-red-500"
-                              }`}
-                              style={{ width: `${(data.average / 5) * 100}%` }}
-                            />
-                          </div>
-                        </div>
-                      )
+                        );
+                      }
                     )}
                   </div>
-                </div>
+                </section>
 
-                <div className="pt-4 border-t border-gray-200">
-                  <h3 className="font-semibold text-gray-800 mb-3">
-                    Next Steps:
+                <section className="mt-6 pt-6 border-t border-slate-100">
+                  <h3 className="text-[15px] font-semibold text-slate-900 mb-3">
+                    Next steps
                   </h3>
-                  <ul className="list-disc pl-5 space-y-2 text-gray-600">
-                    <li>Your results have been saved to your profile</li>
-                    <li>Recommended doctors are available on your dashboard</li>
-                    <li>
-                      You can book an appointment with a specialist from your
-                      dashboard
+                  <ul className="space-y-2 text-[13px] text-slate-600">
+                    <li className="flex items-start gap-2">
+                      <Icon
+                        name="check"
+                        size={14}
+                        className="text-brand-600 mt-0.5"
+                      />
+                      Your results are saved to your profile.
                     </li>
-                    {surveyResult.recommendation.urgency !== "none" && (
-                      <li>
-                        Consider speaking to a mental health professional soon
-                      </li>
-                    )}
+                    <li className="flex items-start gap-2">
+                      <Icon
+                        name="check"
+                        size={14}
+                        className="text-brand-600 mt-0.5"
+                      />
+                      Matched specialists are now on your dashboard.
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Icon
+                        name="check"
+                        size={14}
+                        className="text-brand-600 mt-0.5"
+                      />
+                      You can book an appointment with a recommended clinician.
+                    </li>
                   </ul>
-                </div>
-              </div>
+                </section>
+              </>
             ) : (
-              <p className="text-center text-gray-600">
-                Processing your results...
+              <p className="text-center text-slate-500">
+                Processing your results…
               </p>
             )}
 
             <div className="mt-8 flex justify-center">
-              <button
-                onClick={goBackToDashboard}
-                className="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors"
-              >
-                Return to Dashboard
-              </button>
+              <Button variant="primary" onClick={goBackToDashboard}>
+                Return to dashboard
+                <Icon name="arrow" size={15} />
+              </Button>
             </div>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  const q = questions[currentQuestion];
+
+  return (
+    <div className="min-h-full bg-slate-50">
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 fade-in">
+        <div className="text-center mb-6">
+          <Badge variant="brand" className="mx-auto">
+            <Icon name="brain" size={11} /> Weekly check-in
+          </Badge>
+          <h1 className="mt-4 font-display text-[36px] sm:text-[42px] tracking-tight text-slate-900">
+            Mental health assessment
+          </h1>
+          <p className="mt-2 text-[14px] text-slate-500">
+            15 short questions · ~3 minutes · your answers stay private
+          </p>
+        </div>
+
+        <Card className="p-6 sm:p-8">
+          {/* Progress */}
+          <div className="flex items-center justify-between text-[12px] text-slate-500 mb-2">
+            <span>
+              Question {currentQuestion + 1} of {questions.length}
+            </span>
+            <span className="tabular-nums">
+              {Math.round(progressPercentage)}%
+            </span>
           </div>
-        ) : (
-          <div className="bg-white p-6 sm:p-8 rounded-xl shadow-lg">
-            <h1 className="text-3xl font-bold text-center text-indigo-700 mb-6">
-              Mental Health Assessment
-            </h1>
+          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-brand-600 rounded-full transition-all"
+              style={{ width: `${progressPercentage}%` }}
+            />
+          </div>
 
-            {/* Progress bar */}
-            <div className="mb-6">
-              <div className="flex justify-between text-sm text-gray-500 mb-1">
-                <span>
-                  Question {currentQuestion + 1} of {questions.length}
-                </span>
-                <span>{progressPercentage.toFixed(0)}% Complete</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2.5">
-                <div
-                  className="bg-indigo-600 h-2.5 rounded-full"
-                  style={{ width: `${progressPercentage}%` }}
-                />
-              </div>
+          {/* Question */}
+          <div className="mt-7">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+              {q.category}
             </div>
+            <h2 className="mt-1 text-[20px] sm:text-[22px] font-semibold text-slate-900 leading-snug">
+              {q.question}
+            </h2>
 
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold text-gray-800 mb-5">
-                {questions[currentQuestion].question}
-              </h2>
-
-              <div className="space-y-3">
-                {questions[currentQuestion].options.map((option, index) => (
+            <div className="mt-5 space-y-2">
+              {q.options.map((option, index) => {
+                const selected = selectedOption === index;
+                return (
                   <button
                     key={index}
-                    onClick={() =>
-                      handleAnswerSelect(
-                        questions[currentQuestion].scores[index],
-                        index
-                      )
-                    }
-                    className={`w-full text-left p-4 rounded-lg border transition-colors ${
-                      selectedOption === index
-                        ? "bg-indigo-100 border-indigo-300 text-indigo-800"
-                        : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
-                    }`}
+                    type="button"
+                    onClick={() => handleAnswerSelect(q.scores[index], index)}
+                    className={cn(
+                      "w-full text-left rounded-xl border px-4 py-3.5 transition-all flex items-center gap-3",
+                      selected
+                        ? "border-brand-600 bg-brand-50 text-brand-900 shadow-[0_0_0_3px_rgba(13,148,136,0.08)]"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                    )}
                   >
-                    {option}
+                    <span
+                      className={cn(
+                        "h-5 w-5 rounded-full border-2 grid place-items-center shrink-0 transition-colors",
+                        selected
+                          ? "border-brand-600 bg-brand-600"
+                          : "border-slate-300"
+                      )}
+                    >
+                      {selected && (
+                        <span className="h-2 w-2 rounded-full bg-white" />
+                      )}
+                    </span>
+                    <span className="text-[14px]">{option}</span>
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex justify-between">
-              <button
-                onClick={handlePrevious}
-                disabled={currentQuestion === 0}
-                className="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Previous
-              </button>
-
-              {currentQuestion === questions.length - 1 ? (
-                <button
-                  onClick={handleSubmit}
-                  disabled={loading || answers[currentQuestion] === null}
-                  className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center"
-                >
-                  {loading ? (
-                    <>
-                      <svg
-                        className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                        ></circle>
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      Processing...
-                    </>
-                  ) : (
-                    "Submit"
-                  )}
-                </button>
-              ) : (
-                <button
-                  onClick={handleNext}
-                  disabled={answers[currentQuestion] === null}
-                  className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  Next
-                </button>
-              )}
+                );
+              })}
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Footer */}
+          <div className="mt-7 flex items-center justify-between gap-3 flex-wrap">
+            <Button
+              variant="outline"
+              onClick={handlePrevious}
+              disabled={currentQuestion === 0}
+            >
+              <Icon name="arrow" size={14} className="rotate-180" />
+              Previous
+            </Button>
+
+            {isLast ? (
+              <Button
+                variant="primary"
+                onClick={handleSubmit}
+                disabled={loading || !currentAnswered}
+              >
+                {loading ? (
+                  <>
+                    <span className="h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    Processing…
+                  </>
+                ) : (
+                  <>
+                    Submit
+                    <Icon name="check" size={15} />
+                  </>
+                )}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={handleNext}
+                disabled={!currentAnswered}
+              >
+                Next
+                <Icon name="arrow" size={15} />
+              </Button>
+            )}
+          </div>
+        </Card>
+      </main>
     </div>
   );
 };

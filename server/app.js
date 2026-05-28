@@ -1,5 +1,7 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import dotenv from "dotenv";
 import bcryptjs from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -21,17 +23,47 @@ if (!process.env.JWT_SECRET) {
 
 const app = express();
 
-// Middleware
-app.use(express.json());
-// Updated CORS configuration for Vercel deployment
+// Trust the first proxy (Render/Vercel) so client IPs resolve correctly for rate limiting.
+app.set("trust proxy", 1);
+
+// Security headers. CORP is relaxed to cross-origin since the API is consumed
+// by the frontend on a different origin.
 app.use(
-  cors({
-    origin: "*", // Allow all origins
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
+
+// CORS: allow local dev and the deployed frontend (set FRONTEND_URL in prod).
+const allowedOrigins = ["http://localhost:5173", process.env.FRONTEND_URL].filter(
+  Boolean
+);
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow non-browser clients (no Origin header) and whitelisted origins.
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+    credentials: true,
+  })
+);
+
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Rate limit the API surface to mitigate brute-force and abuse.
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api", apiLimiter);
 
 // Welcome route
 app.get("/", (req, res) => {

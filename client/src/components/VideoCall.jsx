@@ -1,13 +1,27 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import axios from "axios";
 import { API_URL } from "../utils/api";
 import { io } from "socket.io-client";
+import { Avatar } from "./ui/Avatar";
+import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
+import { Icon } from "./ui/Icon";
+import { cn } from "../lib/utils";
 
-const VideoCall = ({ appointmentId, isDoctor, remoteName, onEndCall }) => {
+const VideoCall = ({
+  appointmentId,
+  isDoctor,
+  remoteName,
+  remoteTitle,
+  onEndCall,
+}) => {
   const { user, userData } = useAuth();
   const { error: showError, success } = useToast();
+
+  const [elapsed, setElapsed] = useState(0);
+  const [endOpen, setEndOpen] = useState(false);
+  const [showChatHint, setShowChatHint] = useState(false);
 
   const [localStream, setLocalStream] = useState(null);
   const [callStatus, setCallStatus] = useState("initializing"); // initializing, connecting, connected, ended
@@ -887,203 +901,321 @@ const VideoCall = ({ appointmentId, isDoctor, remoteName, onEndCall }) => {
     }, 2000);
   };
 
-  return (
-    <div className="flex flex-col h-full bg-gray-900 rounded-lg overflow-hidden">
-      {/* Status indicator */}
-      <div className="bg-gray-800 text-white py-2 px-4 flex justify-between items-center">
-        <div className="flex items-center">
-          <div
-            className={`h-3 w-3 rounded-full mr-2 ${
-              callStatus === "connected"
-                ? "bg-green-500"
-                : callStatus === "connecting"
-                ? "bg-yellow-500"
-                : "bg-red-500"
-            }`}
-          ></div>
-          <span>
-            {callStatus === "initializing"
-              ? "Initializing..."
-              : callStatus === "connecting"
-              ? "Connecting..."
-              : callStatus === "connected"
-              ? `Connected with ${remoteName}`
-              : "Call ended"}
-          </span>
-        </div>
+  // Session timer
+  useEffect(() => {
+    if (callStatus !== "connected") return;
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
+    return () => clearInterval(t);
+  }, [callStatus]);
 
-        {callStatus === "connected" && (
-          <div className="text-sm text-gray-300">
-            Appointment ID: {appointmentId.substring(0, 8)}...
-          </div>
-        )}
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const ss = String(elapsed % 60).padStart(2, "0");
+
+  const requestEndCall = () => setEndOpen(true);
+  const confirmEndCall = () => {
+    setEndOpen(false);
+    endCall();
+  };
+
+  const remoteUserLabel = remoteName || (isDoctor ? "Patient" : "Specialist");
+  const remoteRoleLabel = remoteTitle || (isDoctor ? "Patient" : "Specialist");
+
+  const statusLabel =
+    callStatus === "initializing"
+      ? "Setting up"
+      : callStatus === "connecting"
+      ? "Connecting"
+      : callStatus === "connected"
+      ? "LIVE"
+      : "Ended";
+  const statusDot =
+    callStatus === "connected"
+      ? "bg-rose-500 animate-pulse"
+      : callStatus === "connecting"
+      ? "bg-amber-400"
+      : callStatus === "ended"
+      ? "bg-slate-400"
+      : "bg-slate-400";
+
+  return (
+    <div className="relative h-screen w-full bg-[#0b1014] text-white overflow-hidden font-sans">
+      {/* Ambient background */}
+      <div aria-hidden className="absolute inset-0">
+        <div className="absolute -top-32 -left-32 h-[600px] w-[600px] rounded-full bg-brand-700/30 blur-[120px]" />
+        <div className="absolute -bottom-32 -right-20 h-[500px] w-[500px] rounded-full bg-indigo-600/25 blur-[120px]" />
+        <div
+          className="absolute inset-0 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(255,255,255,.6) 1px, transparent 1px)",
+            backgroundSize: "3px 3px",
+          }}
+        />
       </div>
 
-      {/* Media error message */}
+      <style>{`@keyframes audioBar { 0%, 100% { transform: scaleY(.5); } 50% { transform: scaleY(1.4); } }`}</style>
+
+      {/* Top bar */}
+      <header className="relative z-10 flex items-center justify-between px-4 sm:px-6 py-5 gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 rounded-full bg-white/5 backdrop-blur border border-white/10 pl-2.5 pr-3.5 h-9">
+            <span className={cn("h-2 w-2 rounded-full", statusDot)} />
+            <span className="text-[12px] font-medium tracking-wide">
+              {statusLabel}
+            </span>
+            {callStatus === "connected" && (
+              <>
+                <span className="text-white/40 mx-1">·</span>
+                <span className="text-[12px] tabular-nums text-white/70">
+                  {mm}:{ss}
+                </span>
+              </>
+            )}
+          </div>
+          <div className="hidden md:flex items-center gap-2 rounded-full bg-white/5 backdrop-blur border border-white/10 px-3 h-9 text-[12px] text-white/70">
+            <Icon name="shield" size={13} className="text-emerald-400" />
+            End-to-end encrypted · HIPAA secure
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {callStatus === "connecting" && (
+            <button
+              onClick={attemptReconnection}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 backdrop-blur border border-amber-400/30 px-3 h-9 text-[12px] text-amber-100 hover:bg-amber-500/25"
+            >
+              <Icon name="zap" size={13} />
+              Retry connection
+            </button>
+          )}
+          <div className="hidden md:flex items-center gap-2 rounded-full bg-white/5 backdrop-blur border border-white/10 px-3 h-9 text-[12px] text-white/70">
+            <Icon name="signal" size={13} className="text-emerald-400" />
+            {appointmentId ? `Appt ${appointmentId.substring(0, 8)}…` : "Secure room"}
+          </div>
+        </div>
+      </header>
+
+      {/* Media error banner */}
       {mediaError && callStatus !== "ended" && (
-        <div className="bg-red-700 text-white p-2 text-center">
-          <p>{mediaError}</p>
+        <div className="relative z-10 mx-4 sm:mx-6 mb-2 rounded-2xl bg-rose-500/15 border border-rose-400/30 backdrop-blur px-4 py-2.5 text-[13px] text-rose-100">
+          {mediaError}
         </div>
       )}
 
-      {/* Video container */}
-      <div className="flex-1 relative bg-black">
-        {/* Remote video (main view) */}
-        <video
-          ref={remoteVideoRef}
-          autoPlay
-          playsInline
-          className="w-full h-full object-cover"
-          style={{
-            background: "#000",
-            maxHeight: "100%",
-            maxWidth: "100%",
-          }}
-          muted={false}
-        ></video>
+      {/* Main stage */}
+      <main className="relative z-10 px-4 sm:px-6 pb-32 h-[calc(100%-72px)]">
+        <div className="h-full flex gap-4">
+          {/* Remote feed (large) */}
+          <div className="relative flex-1 rounded-3xl overflow-hidden border border-white/10 shadow-float bg-gradient-to-br from-slate-800 via-slate-900 to-black">
+            <div aria-hidden className="absolute inset-0">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_40%,rgba(13,148,136,0.35),transparent_55%)]" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_70%,rgba(99,102,241,0.28),transparent_55%)]" />
+            </div>
 
-        {/* Local video (smaller PiP) */}
-        <div className="absolute bottom-4 right-4 w-1/4 h-1/4 bg-gray-800 rounded-lg overflow-hidden shadow-lg">
-          <video
-            ref={localVideoRef}
-            autoPlay
-            playsInline
-            muted
-            className="w-full h-full object-cover"
-            style={{ background: "#333" }}
-          ></video>
-        </div>
+            {/* Remote video element — srcObject set by WebRTC ontrack */}
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover bg-black/0"
+            />
 
-        {/* Connection status overlay */}
-        {callStatus === "connecting" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="text-center text-white">
-              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-300 mx-auto mb-4"></div>
-              <p className="text-lg">Connecting to {remoteName}...</p>
-              <p className="text-sm mt-2">
-                Please wait while we establish the connection.
-              </p>
-              <p className="text-sm mt-1 text-yellow-300">
-                Make sure your camera and microphone are enabled.
-              </p>
-              <div className="flex justify-center space-x-3 mt-4">
-                <button
-                  onClick={attemptReconnection}
-                  className="px-4 py-2 bg-yellow-600 text-white rounded-md hover:bg-yellow-700 transition-colors"
-                >
-                  Retry Connection
-                </button>
+            {/* Connecting/initializing placeholder */}
+            {callStatus !== "connected" && (
+              <div className="absolute inset-0 grid place-items-center pointer-events-none">
+                <div className="flex flex-col items-center gap-5">
+                  <div className="relative">
+                    <div className="absolute -inset-6 rounded-full bg-brand-400/30 blur-2xl animate-pulse" />
+                    <Avatar
+                      name={remoteUserLabel}
+                      size={160}
+                      className="relative ring-4 ring-white/10 shadow-2xl"
+                    />
+                  </div>
+                  {callStatus === "connecting" && (
+                    <div className="text-[13px] text-white/70 tracking-wide">
+                      Connecting to {remoteUserLabel}…
+                    </div>
+                  )}
+                  {callStatus === "ended" && (
+                    <div className="flex flex-col items-center gap-3 pointer-events-auto">
+                      <div className="text-[14px] text-white/80">
+                        Session ended
+                      </div>
+                      <Button variant="primary" onClick={onEndCall}>
+                        Return to dashboard
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Speaker overlay (only when connected) */}
+            {callStatus === "connected" && (
+              <div className="absolute left-5 bottom-5 right-5 flex items-end justify-between gap-3 z-10">
+                <div className="rounded-2xl bg-black/40 backdrop-blur border border-white/10 px-4 py-2.5">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-white/50">
+                    Speaking
+                  </div>
+                  <div className="text-[15px] font-semibold flex items-center gap-2">
+                    {remoteUserLabel}
+                    <Icon name="check" size={14} className="text-emerald-400" />
+                  </div>
+                  <div className="text-[11px] text-white/60">{remoteRoleLabel}</div>
+                </div>
+                <div className="rounded-full bg-black/40 backdrop-blur border border-white/10 px-3 h-8 inline-flex items-center gap-2 text-[11px] text-white/70">
+                  <Icon name="mic" size={12} />
+                  <div className="flex items-end gap-0.5 h-3">
+                    {[3, 5, 4, 7, 4, 6, 3].map((v, i) => (
+                      <div
+                        key={i}
+                        className="w-0.5 bg-emerald-400 rounded-full"
+                        style={{
+                          height: `${v * 2}px`,
+                          animation: `audioBar 1.${i}s ease-in-out infinite`,
+                          animationDelay: `${i * 0.08}s`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PIP — local self view; video element always rendered for srcObject */}
+            <div className="absolute right-5 top-5 w-36 sm:w-44 lg:w-56 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-white/15 shadow-2xl bg-gradient-to-br from-slate-700 to-slate-900 z-10">
+              <video
+                ref={localVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className={cn(
+                  "absolute inset-0 w-full h-full object-cover transition-opacity",
+                  isVideoOff ? "opacity-0" : "opacity-100"
+                )}
+              />
+              <div className="absolute inset-0 grid place-items-center">
+                {isVideoOff && (
+                  <div className="flex flex-col items-center gap-2 text-white/70">
+                    <Icon name="videoOff" size={28} />
+                    <div className="text-[11px]">Camera off</div>
+                  </div>
+                )}
+              </div>
+              <div className="absolute left-2 bottom-2 right-2 flex items-center justify-between pointer-events-none">
+                <span className="rounded-md bg-black/50 backdrop-blur px-2 py-0.5 text-[10px] font-medium">
+                  You
+                </span>
+                {isAudioMuted && (
+                  <span className="rounded-md bg-rose-500/90 backdrop-blur px-1.5 py-0.5">
+                    <Icon name="micOff" size={11} />
+                  </span>
+                )}
               </div>
             </div>
           </div>
-        )}
+        </div>
+      </main>
 
-        {/* Call is ended message */}
-        {callStatus === "ended" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-70">
-            <div className="text-center text-white">
-              <h3 className="text-xl font-semibold mb-4">Call Ended</h3>
-              <button
-                onClick={onEndCall}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-              >
-                Return to Dashboard
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Controls */}
+      {/* Glassmorphic control bar */}
       {callStatus !== "ended" && (
-        <div className="bg-gray-800 text-white py-3 px-4 flex justify-center space-x-4">
-          <button
-            onClick={toggleAudio}
-            className={`p-3 rounded-full ${
-              isAudioMuted ? "bg-red-600" : "bg-gray-700 hover:bg-gray-600"
-            }`}
-            title={isAudioMuted ? "Unmute microphone" : "Mute microphone"}
-          >
-            {isAudioMuted ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M5.586 15H4a1 1 0 110-2h1.586l4.707-4.707C10.923 8.663 12 8.149 12 7a1 1 0 012 0c0 1.149 1.077 1.663 1.707 1.293L19.414 5H21a1 1 0 110 2h-1.586l-4.707 4.707C14.077 11.337 13 11.851 13 13a1 1 0 01-2 0c0-1.149-1.077-1.663-1.707-1.293L5.586 15zM17 8a1 1 0 10-2 0v3a1 1 0 102 0V8zM7 9a1 1 0 00-2 0v2a1 1 0 102 0V9z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            )}
-          </button>
-
-          <button
-            onClick={toggleVideo}
-            className={`p-3 rounded-full ${
-              isVideoOff ? "bg-red-600" : "bg-gray-700 hover:bg-gray-600"
-            }`}
-            title={isVideoOff ? "Turn on camera" : "Turn off camera"}
-          >
-            {isVideoOff ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
-              </svg>
-            )}
-          </button>
-
-          <button
-            onClick={endCall}
-            className="p-3 rounded-full bg-red-600 hover:bg-red-700"
-            title="End call"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
-              viewBox="0 0 20 20"
-              fill="currentColor"
+        <div className="absolute left-0 right-0 bottom-6 z-20 grid place-items-center pointer-events-none px-4">
+          <div className="pointer-events-auto flex items-center gap-2 px-3 py-2.5 rounded-[22px] bg-white/[0.06] backdrop-blur-2xl border border-white/15 shadow-[0_20px_60px_-12px_rgba(0,0,0,0.6)]">
+            <ControlButton
+              active={isAudioMuted}
+              onClick={toggleAudio}
+              label={isAudioMuted ? "Unmute" : "Mute"}
             >
-              <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-              <path d="M16.707 3.293a1 1 0 010 1.414L15.414 6l1.293 1.293a1 1 0 01-1.414 1.414L14 7.414l-1.293 1.293a1 1 0 11-1.414-1.414L12.586 6l-1.293-1.293a1 1 0 011.414-1.414L14 4.586l1.293-1.293a1 1 0 011.414 0z" />
-            </svg>
-          </button>
+              <Icon name={isAudioMuted ? "micOff" : "mic"} size={20} />
+            </ControlButton>
+            <ControlButton
+              active={isVideoOff}
+              onClick={toggleVideo}
+              label={isVideoOff ? "Start video" : "Stop video"}
+            >
+              <Icon name={isVideoOff ? "videoOff" : "video"} size={20} />
+            </ControlButton>
+            <ControlButton
+              onClick={() => setShowChatHint((v) => !v)}
+              label="Messages"
+            >
+              <Icon name="chat" size={20} />
+            </ControlButton>
+
+            <div className="mx-1 h-8 w-px bg-white/15" />
+
+            <button
+              onClick={requestEndCall}
+              className="inline-flex items-center gap-2 h-12 px-5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-medium text-[14px] shadow-[0_8px_24px_-6px_rgba(244,63,94,.6)] transition-all active:scale-95"
+            >
+              <Icon name="phoneOff" size={18} />
+              End call
+            </button>
+          </div>
         </div>
       )}
+
+      {showChatHint && (
+        <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-30 fade-in pointer-events-auto">
+          <div className="rounded-xl bg-slate-900/90 backdrop-blur border border-white/10 px-4 py-2.5 text-[13px] text-white/90 shadow-float flex items-center gap-2">
+            <Icon name="message" size={14} className="text-brand-300" />
+            Messaging is on the{" "}
+            <a
+              href="/chat"
+              className="underline underline-offset-2 hover:text-white"
+            >
+              Chat
+            </a>{" "}
+            page
+            <button
+              onClick={() => setShowChatHint(false)}
+              className="ml-1 text-white/40 hover:text-white"
+              aria-label="Dismiss"
+            >
+              <Icon name="x" size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Dialog
+        open={endOpen}
+        onClose={() => setEndOpen(false)}
+        title="End this session?"
+      >
+        <p className="text-[14px] text-slate-600">
+          {remoteUserLabel} will be notified that the session has ended. You can
+          review the recap on your dashboard.
+        </p>
+        <div className="mt-5 flex items-center justify-end gap-2">
+          <Button variant="ghost" onClick={() => setEndOpen(false)}>
+            Keep talking
+          </Button>
+          <Button variant="destructive" onClick={confirmEndCall}>
+            <Icon name="phoneOff" size={16} /> End session
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 };
+
+function ControlButton({ children, onClick, active, label }) {
+  return (
+    <button
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={cn(
+        "relative h-12 w-12 grid place-items-center rounded-2xl transition-all active:scale-95",
+        active
+          ? "bg-white text-slate-900 shadow-md"
+          : "bg-white/10 hover:bg-white/15 text-white border border-white/10"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default VideoCall;

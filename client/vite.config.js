@@ -18,5 +18,32 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("@firebase") || id.includes("/firebase/")) {
+            return "vendor-firebase";
+          }
+          if (
+            id.includes("/socket.io-client/") ||
+            id.includes("/engine.io-client/") ||
+            id.includes("/socket.io-parser/") ||
+            id.includes("/agora")
+          ) {
+            return "vendor-realtime";
+          }
+          if (
+            id.includes("/react/") ||
+            id.includes("/react-dom/") ||
+            id.includes("/react-router") ||
+            id.includes("/@remix-run/") ||
+            id.includes("/scheduler/")
+          ) {
+            return "vendor-framework";
+          }
+        },
+      },
+    },
   },
 });

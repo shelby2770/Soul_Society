@@ -8,10 +8,14 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const config = {
-  database_url:
-    "mongodb+srv://ajmistiaque:LSXJMYrbJ3s8i0Bf@cluster0.uvq0uff.mongodb.net/soul_society?appName=Cluster0",
+  database_url: process.env.MONGODB_URI,
   port: process.env.PORT || 5000,
 };
+
+if (!config.database_url) {
+  console.error("ERROR: MONGODB_URI is not set in environment variables");
+  process.exit(1);
+}
 
 async function server() {
   try {

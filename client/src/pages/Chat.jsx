@@ -2,7 +2,12 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Button } from "../components/ui/button";
+import { Button } from "../components/ui/Button";
+import { Avatar } from "../components/ui/Avatar";
+import { Badge } from "../components/ui/Badge";
+import { Card } from "../components/ui/Card";
+import { Icon } from "../components/ui/Icon";
+import { cn } from "../lib/utils";
 import io from "socket.io-client";
 import { useToast } from "../contexts/ToastContext";
 import { API_URL } from "../utils/api";
@@ -23,8 +28,6 @@ const Chat = () => {
   const messagesContainerRef = useRef(null); // Ref for the messages container
   const socketRef = useRef(null); // Ref for the socket connection
   const [activeUsers, setActiveUsers] = useState([]); // Track online users
-  const [currentConversation, setCurrentConversation] = useState(null);
-  const [conversationLoading, setConversationLoading] = useState(false);
 
   // Auto-scroll to bottom of messages container - wrapped in useCallback
   const scrollToBottom = useCallback(() => {
@@ -939,8 +942,8 @@ const Chat = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      <div className="min-h-[60vh] grid place-items-center">
+        <div className="h-10 w-10 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" />
       </div>
     );
   }
@@ -948,91 +951,87 @@ const Chat = () => {
   // Render different UI based on user type
   if (userData?.type === "patient") {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl mt-16">
-        <h1 className="text-3xl font-bold mb-6 text-gray-800">
-          Chat with Your Doctor
-        </h1>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Doctors List */}
-          <div className="bg-white rounded-lg shadow-md p-4 h-[600px] overflow-y-auto">
-            <h2 className="text-xl font-semibold mb-4 text-gray-800">
-              Available Doctors
-            </h2>
-
-            {doctors.length === 0 ? (
-              <p className="text-gray-500 text-center">No doctors available</p>
-            ) : (
-              <div className="space-y-3">
-                {doctors.map((doctor) => (
-                  <div
-                    key={doctor._id}
-                    className={`p-3 rounded-lg cursor-pointer transition-colors ${
-                      selectedUser && selectedUser._id === doctor._id
-                        ? "bg-blue-100 border border-blue-300"
-                        : "bg-gray-50 hover:bg-gray-100 border border-gray-200"
-                    }`}
-                    onClick={() => handleSelectUser(doctor)}
-                  >
-                    <div className="flex items-center">
-                      <div className="relative">
-                        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                          <span className="text-blue-600 font-medium">
-                            {doctor.name.charAt(0)}
-                          </span>
-                        </div>
-                        {isUserActive(doctor._id) && (
-                          <div className="absolute bottom-0 right-2 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="font-medium text-gray-800">
-                          {doctor.name}
-                        </h3>
-                        {doctor.specialization && (
-                          <p className="text-sm text-blue-600">
-                            {doctor.specialization}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+      <div className="min-h-full bg-slate-50">
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+          <div className="mb-6">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+              Messages
+            </div>
+            <h1 className="font-display text-[32px] sm:text-[36px] tracking-tight text-slate-900">
+              Chat with your doctor
+            </h1>
           </div>
 
-          {/* Chat Area */}
-          <div className="md:col-span-2 bg-white rounded-lg shadow-md overflow-hidden h-[600px] flex flex-col">
-            {selectedUser ? (
-              <>
-                {/* Chat Header - Patient View */}
-                <div className="p-4 border-b border-gray-200 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center">
-                      <div className="relative">
-                        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                          <span className="text-blue-600 font-medium">
-                            {selectedUser.name.charAt(0)}
-                          </span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Doctors List */}
+            <Card className="p-4 h-[600px] overflow-y-auto no-scrollbar">
+              <h2 className="text-[13px] font-semibold text-slate-900 mb-3 px-1">
+                Available doctors
+              </h2>
+
+              {doctors.length === 0 ? (
+                <p className="text-[13px] text-slate-500 text-center py-8">
+                  No doctors available
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {doctors.map((doctor) => (
+                    <button
+                      key={doctor._id}
+                      onClick={() => handleSelectUser(doctor)}
+                      className={cn(
+                        "w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors",
+                        selectedUser && selectedUser._id === doctor._id
+                          ? "bg-brand-50 border border-brand-100"
+                          : "hover:bg-slate-50 border border-transparent"
+                      )}
+                    >
+                      <Avatar
+                        name={doctor.name}
+                        size={40}
+                        status={isUserActive(doctor._id) ? "online" : null}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-medium text-slate-900 truncate">
+                          {doctor.name}
                         </div>
-                        {isUserActive(selectedUser._id) && (
-                          <div className="absolute bottom-0 right-2 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
+                        {doctor.specialization && (
+                          <div className="text-[12px] text-brand-700 truncate capitalize">
+                            {doctor.specialization}
+                          </div>
                         )}
                       </div>
-                      <div>
-                        <div className="flex items-center">
-                          <h3 className="font-medium text-gray-800">
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Chat Area */}
+            <Card className="md:col-span-2 overflow-hidden h-[600px] flex flex-col p-0">
+              {selectedUser ? (
+                <>
+                  {/* Chat Header - Patient View */}
+                  <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar
+                        name={selectedUser.name}
+                        size={40}
+                        status={isUserActive(selectedUser._id) ? "online" : null}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-[15px] font-semibold text-slate-900 truncate">
                             {selectedUser.name}
                           </h3>
                           {isUserActive(selectedUser._id) && (
-                            <span className="ml-2 text-xs text-green-600 font-medium">
+                            <span className="text-[11px] text-emerald-600 font-medium">
                               • Online
                             </span>
                           )}
                         </div>
                         {selectedUser.specialization && (
-                          <p className="text-sm text-blue-600">
+                          <p className="text-[12px] text-brand-700 capitalize">
                             {selectedUser.specialization}
                           </p>
                         )}
@@ -1041,127 +1040,298 @@ const Chat = () => {
 
                     {/* Chat request status/button */}
                     {!isChatAllowed(selectedUser._id) && (
-                      <div>
+                      <div className="shrink-0">
                         {chatRequests[selectedUser._id] === "pending" ? (
-                          <span className="text-sm bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full">
-                            Request Pending
-                          </span>
+                          <Badge variant="amber">Request pending</Badge>
                         ) : chatRequests[selectedUser._id] === "declined" ? (
-                          <span className="text-sm bg-red-100 text-red-800 px-3 py-1 rounded-full">
-                            Request Declined
-                          </span>
+                          <Badge variant="rose">Request declined</Badge>
                         ) : (
-                          <button
+                          <Button
+                            variant="primary"
+                            size="sm"
                             onClick={() =>
                               sendChatRequest(
                                 selectedUser._id,
                                 selectedUser.name
                               )
                             }
-                            className="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded-md text-sm"
                           >
-                            Request to Chat
-                          </button>
+                            Request to chat
+                          </Button>
                         )}
                       </div>
                     )}
                   </div>
-                </div>
 
-                {/* Messages Area - Patient View */}
-                <div
-                  className="flex-1 overflow-y-auto p-4 bg-gray-50"
-                  ref={messagesContainerRef}
-                >
-                  {!isChatAllowed(selectedUser._id) ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center p-6">
-                      <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-8 w-8 text-blue-500"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                          />
-                        </svg>
+                  {/* Messages Area - Patient View */}
+                  <div
+                    className="flex-1 overflow-y-auto p-4 bg-slate-50/60"
+                    ref={messagesContainerRef}
+                  >
+                    {!isChatAllowed(selectedUser._id) ? (
+                      <ChatEmptyState
+                        icon="shield"
+                        title="Chat permission required"
+                        body={`You need permission from Dr. ${selectedUser.name} to start a conversation.${
+                          chatRequests[selectedUser._id] === "pending"
+                            ? " Your request is pending approval."
+                            : ""
+                        }`}
+                      >
+                        {!chatRequests[selectedUser._id] && (
+                          <Button
+                            variant="primary"
+                            className="mt-4"
+                            onClick={() =>
+                              sendChatRequest(
+                                selectedUser._id,
+                                selectedUser.name
+                              )
+                            }
+                          >
+                            Request to chat
+                          </Button>
+                        )}
+                      </ChatEmptyState>
+                    ) : messages.length === 0 ? (
+                      <div className="flex justify-center items-center h-full">
+                        <p className="text-[13px] text-slate-500">
+                          No messages yet. Start a conversation!
+                        </p>
                       </div>
-                      <h3 className="text-xl font-medium text-gray-800 mb-2">
-                        Chat permission required
-                      </h3>
-                      <p className="text-gray-500 max-w-md mb-4">
-                        You need permission from Dr. {selectedUser.name} to
-                        start a conversation.
-                        {chatRequests[selectedUser._id] === "pending" &&
-                          " Your request is pending approval."}
-                      </p>
-                      {!chatRequests[selectedUser._id] && (
+                    ) : (
+                      <div className="space-y-2.5">
+                        {messages.map((message) => (
+                          <ChatBubble key={message.id} message={message} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Message Input */}
+                  {isChatAllowed(selectedUser._id) && (
+                    <form
+                      onSubmit={handleSendMessage}
+                      className="p-3 border-t border-slate-100"
+                    >
+                      <div className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 pl-3 pr-2 h-12 focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-transparent">
+                        <input
+                          type="text"
+                          value={newMessage}
+                          onChange={(e) => setNewMessage(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              if (newMessage.trim()) {
+                                handleSendMessage(e);
+                              }
+                            }
+                          }}
+                          placeholder="Type your message…"
+                          className="flex-1 bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
+                        />
                         <button
-                          onClick={() =>
-                            sendChatRequest(selectedUser._id, selectedUser.name)
-                          }
-                          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition-colors"
+                          type="submit"
+                          className="h-9 w-9 grid place-items-center rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+                          aria-label="Send message"
                         >
-                          Request to Chat
+                          <Icon name="send" size={16} />
                         </button>
+                      </div>
+                    </form>
+                  )}
+                </>
+              ) : (
+                <ChatEmptyState
+                  icon="message"
+                  title="Select a doctor to chat"
+                  body="Choose a doctor from the list to start a conversation. You can discuss your health concerns, ask questions, or get advice."
+                />
+              )}
+            </Card>
+          </div>
+        </main>
+      </div>
+    );
+  } else if (userData?.type === "doctor") {
+    return (
+      <div className="min-h-full bg-slate-50">
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+          <div className="mb-6">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+              Messages
+            </div>
+            <h1 className="font-display text-[32px] sm:text-[36px] tracking-tight text-slate-900">
+              Patient conversations
+            </h1>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Patients List - Only those who have texted the doctor */}
+            <Card className="p-4 h-[600px] overflow-y-auto no-scrollbar">
+              <h2 className="text-[13px] font-semibold text-slate-900 mb-3 px-1">
+                Patients who contacted you
+              </h2>
+
+              {/* Pending chat requests section */}
+              {pendingRequests.length > 0 && (
+                <div className="mb-5">
+                  <div className="flex items-center gap-2 mb-2 px-1">
+                    <Badge variant="amber">
+                      <Icon name="bell" size={11} />
+                      {pendingRequests.length} request
+                      {pendingRequests.length === 1 ? "" : "s"}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {pendingRequests.map((request) => (
+                      <div
+                        key={request._id}
+                        className="rounded-xl border border-amber-200 bg-amber-50 p-3"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Avatar name={request.patientName} size={28} />
+                          <p className="text-[13px] font-medium text-slate-900 truncate">
+                            {request.patientName}
+                          </p>
+                        </div>
+                        <p className="mt-1.5 text-[12px] text-slate-600">
+                          {request.message}
+                        </p>
+                        <div className="mt-2.5 flex gap-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() =>
+                              handleChatRequest(
+                                request._id,
+                                request.patientId,
+                                "approve"
+                              )
+                            }
+                          >
+                            <Icon name="check" size={13} />
+                            Accept
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              handleChatRequest(
+                                request._id,
+                                request.patientId,
+                                "decline"
+                              )
+                            }
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {patients.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full p-4 text-center">
+                  <div className="h-11 w-11 rounded-2xl bg-slate-100 text-slate-400 grid place-items-center mb-3">
+                    <Icon name="message" size={18} />
+                  </div>
+                  <p className="text-[13px] text-slate-500">
+                    No patients have contacted you yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {patients.map((patient) => (
+                    <button
+                      key={patient._id}
+                      onClick={() => handleSelectUser(patient)}
+                      className={cn(
+                        "w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors",
+                        selectedUser && selectedUser._id === patient._id
+                          ? "bg-brand-50 border border-brand-100"
+                          : "hover:bg-slate-50 border border-transparent"
+                      )}
+                    >
+                      <Avatar
+                        name={patient.name}
+                        size={40}
+                        status={isUserActive(patient._id) ? "online" : null}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[14px] font-medium text-slate-900 truncate">
+                          {patient.name}
+                        </div>
+                        <div className="text-[12px] text-slate-500 truncate">
+                          {patient.lastMessage}
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-400 shrink-0">
+                        {new Date(patient.lastMessageTime).toLocaleTimeString(
+                          [],
+                          {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Chat Area */}
+            <Card className="md:col-span-2 overflow-hidden h-[600px] flex flex-col p-0">
+              {selectedUser ? (
+                <>
+                  {/* Chat Header - Doctor View */}
+                  <div className="p-4 border-b border-slate-100 flex items-center gap-3">
+                    <Avatar
+                      name={selectedUser.name}
+                      size={40}
+                      status={isUserActive(selectedUser._id) ? "online" : null}
+                    />
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-[15px] font-semibold text-slate-900">
+                        {selectedUser.name}
+                      </h3>
+                      {isUserActive(selectedUser._id) && (
+                        <span className="text-[11px] text-emerald-600 font-medium">
+                          • Online
+                        </span>
                       )}
                     </div>
-                  ) : messages.length === 0 ? (
-                    <div className="flex justify-center items-center h-full">
-                      <p className="text-gray-500">
-                        No messages yet. Start a conversation!
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {messages.map((message) => (
-                        <div
-                          key={message.id}
-                          className={`flex ${
-                            message.sender === "You"
-                              ? "justify-end"
-                              : "justify-start"
-                          }`}
-                        >
-                          <div
-                            className={`max-w-[70%] rounded-lg p-3 ${
-                              message.sender === "You"
-                                ? "bg-blue-500 text-white"
-                                : "bg-gray-200 text-gray-800"
-                            }`}
-                          >
-                            <p className="font-medium text-sm mb-1">
-                              {message.sender}
-                            </p>
-                            <p>{message.content}</p>
-                            <p className="text-xs mt-1 opacity-70">
-                              {new Date(message.timestamp).toLocaleTimeString(
-                                [],
-                                {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                  </div>
 
-                {/* Message Input */}
-                {isChatAllowed(selectedUser._id) && (
+                  {/* Messages Area - Doctor View */}
+                  <div
+                    className="flex-1 overflow-y-auto p-4 bg-slate-50/60"
+                    ref={messagesContainerRef}
+                  >
+                    {messages.length === 0 ? (
+                      <div className="flex justify-center items-center h-full">
+                        <p className="text-[13px] text-slate-500">
+                          No messages yet. Start a conversation!
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {messages.map((message) => (
+                          <ChatBubble key={message.id} message={message} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Message Input */}
                   <form
                     onSubmit={handleSendMessage}
-                    className="p-4 border-t border-gray-200"
+                    className="p-3 border-t border-slate-100"
                   >
-                    <div className="flex space-x-2">
+                    <div className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 pl-3 pr-2 h-12 focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-transparent">
                       <input
                         type="text"
                         value={newMessage}
@@ -1174,347 +1344,96 @@ const Chat = () => {
                             }
                           }
                         }}
-                        placeholder="Type your message..."
-                        className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white placeholder-gray-400 text-black"
+                        placeholder="Type your message…"
+                        className="flex-1 bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400"
                       />
                       <button
                         type="submit"
-                        className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="h-9 w-9 grid place-items-center rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+                        aria-label="Send message"
                       >
-                        Send
+                        <Icon name="send" size={16} />
                       </button>
                     </div>
                   </form>
-                )}
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-8 w-8 text-blue-500"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-medium text-gray-800 mb-2">
-                  Select a Doctor to Chat
-                </h3>
-                <p className="text-gray-500 max-w-md">
-                  Choose a doctor from the list to start a conversation. You can
-                  discuss your health concerns, ask questions, or get advice.
-                </p>
-              </div>
-            )}
+                </>
+              ) : (
+                <ChatEmptyState
+                  icon="message"
+                  title="Select a patient to chat"
+                  body="Choose a patient from the list to view your conversation history. You can only chat with patients who have initiated contact with you."
+                />
+              )}
+            </Card>
           </div>
-        </div>
-      </div>
-    );
-  } else if (userData?.type === "doctor") {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl mt-16">
-        <h1 className="text-3xl font-bold mb-6 text-gray-800">
-          Patient Conversations
-        </h1>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Patients List - Only those who have texted the doctor */}
-          <div className="bg-white rounded-lg shadow-md p-4 h-[600px] overflow-y-auto">
-            <h2 className="text-xl font-semibold mb-4 text-gray-800">
-              Patients Who Contacted You
-            </h2>
-
-            {/* Pending chat requests section */}
-            {pendingRequests.length > 0 && (
-              <div className="mb-6">
-                <h3 className="text-sm font-medium text-gray-700 mb-2 border-b border-gray-200 pb-2">
-                  Chat Requests ({pendingRequests.length})
-                </h3>
-                <div className="space-y-3">
-                  {pendingRequests.map((request) => (
-                    <div
-                      key={request._id}
-                      className="bg-yellow-50 border border-yellow-200 p-3 rounded-md"
-                    >
-                      <p className="text-sm font-medium text-gray-800 mb-1">
-                        {request.patientName}
-                      </p>
-                      <p className="text-xs text-gray-600 mb-2">
-                        {request.message}
-                      </p>
-                      <div className="flex space-x-2">
-                        <button
-                          onClick={() =>
-                            handleChatRequest(
-                              request._id,
-                              request.patientId,
-                              "approve"
-                            )
-                          }
-                          className="bg-green-500 text-white px-2 py-1 rounded text-xs hover:bg-green-600"
-                        >
-                          Accept
-                        </button>
-                        <button
-                          onClick={() =>
-                            handleChatRequest(
-                              request._id,
-                              request.patientId,
-                              "decline"
-                            )
-                          }
-                          className="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600"
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {patients.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full p-4 text-center">
-                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-3">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-6 w-6 text-gray-400"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
-                    />
-                  </svg>
-                </div>
-                <p className="text-gray-500">
-                  No patients have contacted you yet.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {patients.map((patient) => (
-                  <div
-                    key={patient._id}
-                    className={`p-3 rounded-lg cursor-pointer transition-colors ${
-                      selectedUser && selectedUser._id === patient._id
-                        ? "bg-red-100 border border-red-300"
-                        : "bg-gray-50 hover:bg-gray-100 border border-gray-200"
-                    }`}
-                    onClick={() => handleSelectUser(patient)}
-                  >
-                    <div className="flex items-center">
-                      <div className="relative">
-                        <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3">
-                          <span className="text-red-600 font-medium">
-                            {patient.name.charAt(0)}
-                          </span>
-                        </div>
-                        {isUserActive(patient._id) && (
-                          <div className="absolute bottom-0 right-2 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-medium text-gray-800">
-                          {patient.name}
-                        </h3>
-                        <p className="text-xs text-gray-500 truncate">
-                          {patient.lastMessage}
-                        </p>
-                      </div>
-                      <div className="text-xs text-gray-400">
-                        {new Date(patient.lastMessageTime).toLocaleTimeString(
-                          [],
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Chat Area */}
-          <div className="md:col-span-2 bg-white rounded-lg shadow-md overflow-hidden h-[600px] flex flex-col">
-            {selectedUser ? (
-              <>
-                {/* Chat Header - Doctor View */}
-                <div className="p-4 border-b border-gray-200 bg-red-50">
-                  <div className="flex items-center">
-                    <div className="relative">
-                      <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3">
-                        <span className="text-red-600 font-medium">
-                          {selectedUser.name.charAt(0)}
-                        </span>
-                      </div>
-                      {isUserActive(selectedUser._id) && (
-                        <div className="absolute bottom-0 right-2 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex items-center">
-                        <h3 className="font-medium text-gray-800">
-                          {selectedUser.name}
-                        </h3>
-                        {isUserActive(selectedUser._id) && (
-                          <span className="ml-2 text-xs text-green-600 font-medium">
-                            • Online
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Messages Area - Doctor View */}
-                <div
-                  className="flex-1 overflow-y-auto p-4 bg-gray-50"
-                  ref={messagesContainerRef}
-                >
-                  {messages.length === 0 ? (
-                    <div className="flex justify-center items-center h-full">
-                      <p className="text-gray-500">
-                        No messages yet. Start a conversation!
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {messages.map((message) => (
-                        <div
-                          key={message.id}
-                          className={`flex ${
-                            message.sender === "You"
-                              ? "justify-end"
-                              : "justify-start"
-                          }`}
-                        >
-                          <div
-                            className={`max-w-[70%] rounded-lg p-3 ${
-                              message.sender === "You"
-                                ? "bg-red-500 text-white"
-                                : "bg-gray-200 text-gray-800"
-                            }`}
-                          >
-                            <p className="font-medium text-sm mb-1">
-                              {message.sender}
-                            </p>
-                            <p>{message.content}</p>
-                            <p className="text-xs mt-1 opacity-70">
-                              {new Date(message.timestamp).toLocaleTimeString(
-                                [],
-                                {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Message Input */}
-                <form
-                  onSubmit={handleSendMessage}
-                  className="p-4 border-t border-gray-200"
-                >
-                  <div className="flex space-x-2">
-                    <input
-                      type="text"
-                      value={newMessage}
-                      onChange={(e) => setNewMessage(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          if (newMessage.trim()) {
-                            handleSendMessage(e);
-                          }
-                        }
-                      }}
-                      placeholder="Type your message..."
-                      className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-red-500 bg-white placeholder-gray-400 text-black"
-                    />
-                    <button
-                      type="submit"
-                      className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500"
-                    >
-                      Send
-                    </button>
-                  </div>
-                </form>
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-8 w-8 text-red-500"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-medium text-gray-800 mb-2">
-                  Select a Patient to Chat
-                </h3>
-                <p className="text-gray-500 max-w-md">
-                  Choose a patient from the list to view your conversation
-                  history. You can only chat with patients who have initiated
-                  contact with you.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+        </main>
       </div>
     );
   } else {
     // If user type is not patient or doctor
     return (
-      <div className="container mx-auto px-4 py-8 mt-16">
-        <div className="bg-white rounded-lg shadow-md p-6 text-center">
-          <h1 className="text-2xl font-bold text-gray-800 mb-4">
-            Access Denied
+      <div className="min-h-[60vh] grid place-items-center px-4 fade-in">
+        <Card className="p-10 max-w-md w-full text-center">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-rose-50 text-rose-600 grid place-items-center mb-4">
+            <Icon name="shield" size={22} />
+          </div>
+          <h1 className="text-[20px] font-semibold text-slate-900">
+            Access denied
           </h1>
-          <p className="text-gray-600 mb-4">
+          <p className="mt-2 text-[14px] text-slate-500">
             You don't have permission to access the chat feature.
           </p>
-          <Button
-            onClick={() => navigate("/")}
-            className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors"
-          >
-            Return to Home
-          </Button>
-        </div>
+          <div className="mt-5">
+            <Button variant="primary" onClick={() => navigate("/")}>
+              Return home
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
 };
+
+function ChatBubble({ message }) {
+  const mine = message.sender === "You";
+  return (
+    <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
+      <div
+        className={cn(
+          "max-w-[75%] rounded-2xl px-4 py-2.5 text-[14px]",
+          mine
+            ? "bg-brand-600 text-white rounded-br-md"
+            : "bg-white border border-slate-200 text-slate-800 rounded-bl-md"
+        )}
+      >
+        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        <p
+          className={cn(
+            "text-[10px] mt-1",
+            mine ? "text-white/70" : "text-slate-400"
+          )}
+        >
+          {new Date(message.timestamp).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ChatEmptyState({ icon, title, body, children }) {
+  return (
+    <div className="flex flex-col items-center justify-center h-full text-center p-8">
+      <div className="h-14 w-14 rounded-2xl bg-brand-50 text-brand-700 grid place-items-center mb-4">
+        <Icon name={icon} size={24} />
+      </div>
+      <h3 className="text-[17px] font-semibold text-slate-900">{title}</h3>
+      <p className="mt-1.5 text-[13px] text-slate-500 max-w-sm">{body}</p>
+      {children}
+    </div>
+  );
+}
 
 export default Chat;

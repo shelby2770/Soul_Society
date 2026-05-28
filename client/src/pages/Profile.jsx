@@ -1,9 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "../components/ui/button";
-import { useToast } from "../contexts/ToastContext";
-import { useAuth } from "../contexts/AuthContext";
 import { FiEye, FiEyeOff } from "react-icons/fi";
+import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
+import { Avatar } from "../components/ui/Avatar";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Icon } from "../components/ui/Icon";
+import { Tabs } from "../components/ui/Tabs";
+import { cn } from "../lib/utils";
 
 const Profile = () => {
   const {
@@ -15,12 +21,13 @@ const Profile = () => {
     updateUserPassword,
     fetchUserData,
   } = useAuth();
-  // console.log(user, user.email);
+  const { error: toastError } = useToast();
+  const navigate = useNavigate();
+
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState("info");
-  const navigate = useNavigate();
-  const { error } = useToast();
 
   // Form states
   const [displayName, setDisplayName] = useState("");
@@ -31,54 +38,37 @@ const Profile = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Check authentication and load initial data
   useEffect(() => {
     if (!user) {
       navigate("/login");
       return;
     }
-
     const loadInitialData = async () => {
       setLoading(true);
       try {
-        if (user.email) {
-          await fetchUserData(user.email);
-        }
-      } catch (error) {
-        console.error("Error loading user data:", error);
+        if (user.email) await fetchUserData(user.email);
+      } catch (err) {
+        console.error("Error loading user data:", err);
       } finally {
         setLoading(false);
       }
     };
-
     loadInitialData();
-  }, [user, navigate]); 
+  }, [user, navigate]);
 
-  // Update form fields when userData changes
   useEffect(() => {
-    if (userData) {
-      setDisplayName(userData.name || "");
-    }
+    if (userData) setDisplayName(userData.name || "");
   }, [userData]);
+
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-
     try {
-      const updates = {
-        name: displayName,
-      };
-
-      console.log("Sending updates:", updates);
-      const success = await updateUserProfile(updates);
-
-      if (success) {
-        console.log("Profile updated successfully");
-      }
-    } catch (error) {
-      console.error("Error updating profile:", error);
+      const updates = { name: displayName };
+      await updateUserProfile(updates);
+    } catch (err) {
+      console.error("Error updating profile:", err);
     } finally {
       setIsSubmitting(false);
     }
@@ -87,7 +77,6 @@ const Profile = () => {
   const handleUpdateEmail = async (e) => {
     e.preventDefault();
     setUpdating(true);
-
     try {
       const success = await updateUserEmail(newEmail, currentPassword);
       if (success) {
@@ -104,14 +93,11 @@ const Profile = () => {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-
     if (newPassword !== confirmPassword) {
-      error("New passwords do not match");
+      toastError("New passwords do not match");
       return;
     }
-
     setUpdating(true);
-
     try {
       const success = await updateUserPassword(newPassword, currentPassword);
       if (success) {
@@ -129,352 +115,260 @@ const Profile = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      <div className="min-h-[60vh] grid place-items-center">
+        <div className="h-10 w-10 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" />
       </div>
     );
   }
 
+  const displayedName =
+    userData?.name || user?.displayName || user?.email?.split("@")[0] || "User";
+
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
-        <div className="bg-white shadow rounded-lg overflow-hidden">
-          <div className="px-4 py-5 sm:px-6 bg-blue-50">
-            <h3 className="text-lg leading-6 font-medium text-gray-900">
-              Profile
-            </h3>
-            <p className="mt-1 max-w-2xl text-sm text-gray-500">
-              Your personal information
-            </p>
+    <div className="min-h-full bg-slate-50">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+        {/* Profile header card */}
+        <Card className="overflow-hidden">
+          <div className="relative h-32 bg-gradient-to-br from-brand-600 via-brand-700 to-teal-900">
+            <div aria-hidden className="absolute inset-0 opacity-30 grain" />
+            <div aria-hidden className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
           </div>
-
-          {/* Tabs */}
-          <div className="border-b border-gray-200">
-            <nav className="flex -mb-px">
-              <button
-                onClick={() => setActiveTab("info")}
-                className={`py-4 px-6 text-center border-b-2 font-medium text-sm ${
-                  activeTab === "info"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                }`}
-              >
-                Account Info
-              </button>
-              <button
-                onClick={() => setActiveTab("profile")}
-                className={`py-4 px-6 text-center border-b-2 font-medium text-sm ${
-                  activeTab === "profile"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                }`}
-              >
-                Update Profile
-              </button>
-              <button
-                onClick={() => setActiveTab("email")}
-                className={`py-4 px-6 text-center border-b-2 font-medium text-sm ${
-                  activeTab === "email"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                }`}
-              >
-                Change Email
-              </button>
-              <button
-                onClick={() => setActiveTab("password")}
-                className={`py-4 px-6 text-center border-b-2 font-medium text-sm ${
-                  activeTab === "password"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                }`}
-              >
-                Change Password
-              </button>
-            </nav>
-          </div>
-
-          {/* Account Info Tab */}
-          {activeTab === "info" && (
-            <div className="border-t border-gray-200 px-4 py-5 sm:px-6">
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2">
-                <div className="sm:col-span-1">
-                  <dt className="text-sm font-medium text-gray-500">Name</dt>
-                  <dd className="mt-1 text-sm text-gray-900">
-                    {userData?.name ||
-                      user?.displayName ||
-                      user?.email?.split("@")[0] ||
-                      "User"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-1">
-                  <dt className="text-sm font-medium text-gray-500">Email</dt>
-                  <dd className="mt-1 text-sm text-gray-900">{user?.email}</dd>
-                </div>
-                <div className="sm:col-span-1">
-                  <dt className="text-sm font-medium text-gray-500">
-                    Account created
-                  </dt>
-                  <dd className="mt-1 text-sm text-gray-900">
-                    {userData?.createdAt
-                      ? new Date(userData.createdAt).toLocaleDateString()
-                      : user?.metadata?.creationTime
-                      ? new Date(
-                          user.metadata.creationTime
-                        ).toLocaleDateString()
-                      : "N/A"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-1">
-                  <dt className="text-sm font-medium text-gray-500">
-                    Last sign in
-                  </dt>
-                  <dd className="mt-1 text-sm text-gray-900">
-                    {userData?.lastLogin
-                      ? new Date(userData.lastLogin).toLocaleDateString()
-                      : user?.metadata?.lastSignInTime
-                      ? new Date(
-                          user.metadata.lastSignInTime
-                        ).toLocaleDateString()
-                      : "N/A"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-1">
-                  <dt className="text-sm font-medium text-gray-500">
-                    Email verified
-                  </dt>
-                  <dd className="mt-1 text-sm text-gray-900">
-                    {user?.emailVerified ? "Yes" : "No"}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          )}
-
-          {/* Update Profile Tab */}
-          {activeTab === "profile" && (
-            <div className="border-t border-gray-200 px-4 py-5 sm:px-6">
-              <form onSubmit={handleUpdateProfile} className="space-y-6">
-                <div>
-                  <label
-                    htmlFor="displayName"
-                    className="block text-sm font-medium text-gray-700"
-                  >
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    id="displayName"
-                    name="displayName"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm bg-white text-gray-900"
-                    placeholder="Your name"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-                  >
-                    {isSubmitting ? "Updating..." : "Update Profile"}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* Change Email Tab */}
-          {activeTab === "email" && (
-            <div className="border-t border-gray-200 px-4 py-5 sm:px-6">
-              <form onSubmit={handleUpdateEmail} className="space-y-6">
-                <div>
-                  <label
-                    htmlFor="newEmail"
-                    className="block text-sm font-medium text-gray-700"
-                  >
-                    New Email
-                  </label>
-                  <input
-                    type="email"
-                    id="newEmail"
-                    name="newEmail"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm bg-white text-gray-900"
-                    placeholder="new.email@example.com"
-                    required
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="currentPassword"
-                    className="block text-sm font-medium text-gray-700"
-                  >
-                    Current Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      id="currentPassword"
-                      name="currentPassword"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm pr-10 bg-white text-gray-900"
-                      placeholder="Enter your current password"
-                      required
+          <div className="px-6 pb-6 -mt-12 flex flex-col sm:flex-row sm:items-end gap-4">
+            <Avatar
+              name={displayedName}
+              size={96}
+              className="ring-4 ring-white shadow-soft"
+            />
+            <div className="flex-1 min-w-0 sm:mb-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="font-display text-[28px] tracking-tight text-slate-900 truncate">
+                  {displayedName}
+                </h1>
+                {userData?.type && (
+                  <Badge variant="brand" className="capitalize">
+                    <Icon
+                      name={userData.type === "doctor" ? "stethoscope" : "user"}
+                      size={11}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showPassword ? (
-                        <FiEyeOff className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <FiEye className="h-5 w-5 text-gray-400" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    disabled={updating}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-                  >
-                    {updating ? "Updating..." : "Update Email"}
-                  </Button>
-                </div>
-              </form>
+                    {userData.type}
+                  </Badge>
+                )}
+                {user?.emailVerified && (
+                  <Badge variant="success">
+                    <Icon name="check" size={11} /> Verified
+                  </Badge>
+                )}
+              </div>
+              <p className="mt-1 text-[13px] text-slate-500 truncate">
+                {user?.email}
+              </p>
             </div>
-          )}
-
-          {/* Change Password Tab */}
-          {activeTab === "password" && (
-            <div className="border-t border-gray-200 px-4 py-5 sm:px-6">
-              <form onSubmit={handleUpdatePassword} className="space-y-6">
-                <div>
-                  <label
-                    htmlFor="currentPassword"
-                    className="block text-sm font-medium text-gray-700"
-                  >
-                    Current Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      id="currentPassword"
-                      name="currentPassword"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm pr-10 bg-white text-gray-900"
-                      placeholder="Enter your current password"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showPassword ? (
-                        <FiEyeOff className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <FiEye className="h-5 w-5 text-gray-400" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label
-                    htmlFor="newPassword"
-                    className="block text-sm font-medium text-gray-700"
-                  >
-                    New Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showNewPassword ? "text" : "password"}
-                      id="newPassword"
-                      name="newPassword"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm pr-10 bg-white text-gray-900"
-                      placeholder="Enter your new password"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showNewPassword ? (
-                        <FiEyeOff className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <FiEye className="h-5 w-5 text-gray-400" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label
-                    htmlFor="confirmPassword"
-                    className="block text-sm font-medium text-gray-700"
-                  >
-                    Confirm New Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      id="confirmPassword"
-                      name="confirmPassword"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm pr-10 bg-white text-gray-900"
-                      placeholder="Confirm your new password"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowConfirmPassword(!showConfirmPassword)
-                      }
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showConfirmPassword ? (
-                        <FiEyeOff className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <FiEye className="h-5 w-5 text-gray-400" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    disabled={updating}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-                  >
-                    {updating ? "Updating..." : "Update Password"}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          <div className="bg-gray-50 px-4 py-5 sm:px-6 flex justify-end">
-            <Button
-              onClick={signOut}
-              className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-md"
-            >
-              Sign Out
+            <Button variant="outline" onClick={signOut}>
+              <Icon name="phoneOff" size={14} />
+              Sign out
             </Button>
           </div>
+        </Card>
+
+        {/* Tabs + content */}
+        <div className="mt-6">
+          <Tabs
+            tabs={[
+              { value: "info", label: "Overview", icon: "user" },
+              { value: "profile", label: "Profile", icon: "settings" },
+              { value: "email", label: "Email", icon: "message" },
+              { value: "password", label: "Password", icon: "shield" },
+            ]}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
         </div>
-      </div>
+
+        <Card className="mt-4 p-6">
+          {activeTab === "info" && (
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <InfoRow label="Name" value={displayedName} />
+              <InfoRow label="Email" value={user?.email} />
+              <InfoRow
+                label="Account created"
+                value={
+                  userData?.createdAt
+                    ? new Date(userData.createdAt).toLocaleDateString()
+                    : user?.metadata?.creationTime
+                    ? new Date(user.metadata.creationTime).toLocaleDateString()
+                    : "N/A"
+                }
+              />
+              <InfoRow
+                label="Last sign in"
+                value={
+                  userData?.lastLogin
+                    ? new Date(userData.lastLogin).toLocaleDateString()
+                    : user?.metadata?.lastSignInTime
+                    ? new Date(user.metadata.lastSignInTime).toLocaleDateString()
+                    : "N/A"
+                }
+              />
+              <InfoRow
+                label="Email verified"
+                value={user?.emailVerified ? "Yes" : "No"}
+              />
+              {userData?.specialization && (
+                <InfoRow
+                  label="Specialization"
+                  value={userData.specialization}
+                  capitalize
+                />
+              )}
+            </dl>
+          )}
+
+          {activeTab === "profile" && (
+            <form onSubmit={handleUpdateProfile} className="space-y-5 max-w-md">
+              <FieldLabel htmlFor="displayName">Display name</FieldLabel>
+              <input
+                id="displayName"
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                placeholder="Your name"
+              />
+              <div className="flex justify-end">
+                <Button type="submit" variant="primary" disabled={isSubmitting}>
+                  {isSubmitting ? "Updating…" : "Save changes"}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {activeTab === "email" && (
+            <form onSubmit={handleUpdateEmail} className="space-y-5 max-w-md">
+              <div>
+                <FieldLabel htmlFor="newEmail">New email</FieldLabel>
+                <input
+                  id="newEmail"
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                  placeholder="new.email@example.com"
+                />
+              </div>
+              <PasswordField
+                id="currentPassword-email"
+                label="Current password"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                show={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
+                placeholder="Confirm with your current password"
+              />
+              <div className="flex justify-end">
+                <Button type="submit" variant="primary" disabled={updating}>
+                  {updating ? "Updating…" : "Update email"}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {activeTab === "password" && (
+            <form onSubmit={handleUpdatePassword} className="space-y-5 max-w-md">
+              <PasswordField
+                id="currentPassword-pwd"
+                label="Current password"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                show={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
+                placeholder="Enter your current password"
+              />
+              <PasswordField
+                id="newPassword"
+                label="New password"
+                value={newPassword}
+                onChange={setNewPassword}
+                show={showNewPassword}
+                onToggle={() => setShowNewPassword((v) => !v)}
+                placeholder="At least 8 characters"
+              />
+              <PasswordField
+                id="confirmPassword"
+                label="Confirm new password"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                show={showConfirmPassword}
+                onToggle={() => setShowConfirmPassword((v) => !v)}
+                placeholder="Re-enter the new password"
+              />
+              <div className="flex justify-end">
+                <Button type="submit" variant="primary" disabled={updating}>
+                  {updating ? "Updating…" : "Update password"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Card>
+      </main>
     </div>
   );
 };
+
+function InfoRow({ label, value, capitalize }) {
+  return (
+    <div>
+      <dt className="text-[11px] uppercase tracking-wider text-slate-400">
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "mt-1 text-[14px] text-slate-900",
+          capitalize && "capitalize"
+        )}
+      >
+        {value || "—"}
+      </dd>
+    </div>
+  );
+}
+
+function FieldLabel({ htmlFor, children }) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className="block text-[12px] font-medium text-slate-600 mb-1.5"
+    >
+      {children}
+    </label>
+  );
+}
+
+function PasswordField({ id, label, value, onChange, show, onToggle, placeholder }) {
+  return (
+    <div>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className="relative">
+        <input
+          id={id}
+          type={show ? "text" : "password"}
+          required
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-3 pr-10 text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 grid place-items-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          aria-label={show ? "Hide password" : "Show password"}
+        >
+          {show ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default Profile;

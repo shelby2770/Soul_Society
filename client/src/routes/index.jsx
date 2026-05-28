@@ -1,24 +1,27 @@
+import { lazy } from "react";
 import { createBrowserRouter } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import Home from "../pages/Home";
-import About from "../pages/About";
-import Contact from "../pages/Contact";
 import NotFound from "../pages/NotFound";
-import SignUp from "../pages/Signup";
-import Login from "../pages/Login";
-import Doctors from "../pages/Doctors";
-import Profile from "../pages/Profile";
-import Chat from "../pages/Chat";
-import DoctorDashboard from "../pages/DoctorDashboard";
-import PatientDashboard from "../pages/PatientDashboard";
-import PatientAppointments from "../pages/PatientAppointments";
-import VideoConsultation from "../pages/VideoConsultation";
 import { AuthProvider } from "../contexts/AuthContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import { NotificationProvider } from "../contexts/NotificationContext";
-import Survey from "../pages/survey";
 
-// Create a wrapper component that includes the AuthProvider
+// Lazy-loaded routes — split out of the initial bundle.
+const About = lazy(() => import("../pages/About"));
+const Contact = lazy(() => import("../pages/Contact"));
+const Doctors = lazy(() => import("../pages/Doctors"));
+const DoctorDashboard = lazy(() => import("../pages/DoctorDashboard"));
+const PatientDashboard = lazy(() => import("../pages/PatientDashboard"));
+const PatientAppointments = lazy(() => import("../pages/PatientAppointments"));
+const VideoConsultation = lazy(() => import("../pages/VideoConsultation"));
+const Login = lazy(() => import("../pages/Login"));
+const SignUp = lazy(() => import("../pages/Signup"));
+const Profile = lazy(() => import("../pages/Profile"));
+const Chat = lazy(() => import("../pages/Chat"));
+const Survey = lazy(() => import("../pages/survey"));
+
+// Wrapper component that includes the providers + layout shell.
 const AppWithProviders = () => {
   return (
     <ToastProvider>

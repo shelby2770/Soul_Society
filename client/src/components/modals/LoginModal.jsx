@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Button } from "../ui/button";
+import { Button } from "../ui/Button";
 
 const LoginModal = ({ isOpen, onClose }) => {
   const navigate = useNavigate();

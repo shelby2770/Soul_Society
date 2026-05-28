@@ -1,14 +1,84 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { Link } from "react-router-dom";
+import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import axios from "axios";
 import { API_URL } from "../utils/api";
+import { Avatar } from "../components/ui/Avatar";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Icon } from "../components/ui/Icon";
+
+const STATUS_VARIANT = {
+  Pending: "amber",
+  Accepted: "success",
+  Rescheduled: "indigo",
+  Completed: "brand",
+  Cancelled: "rose",
+  Rejected: "rose",
+};
+
+const isPast = (date, time) => {
+  try {
+    const today = new Date();
+    const apptDate = new Date(date);
+    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const appointmentDate = new Date(
+      apptDate.getFullYear(),
+      apptDate.getMonth(),
+      apptDate.getDate()
+    );
+    if (appointmentDate < todayDate) return true;
+    if (appointmentDate.getTime() === todayDate.getTime()) {
+      const [hours, minutes] = time.split(":").map(Number);
+      const apptTimeToday = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+        hours,
+        minutes
+      );
+      return apptTimeToday.getTime() - today.getTime() < -15 * 60 * 1000;
+    }
+    return false;
+  } catch (err) {
+    console.error("Error in isPast:", err);
+    return false;
+  }
+};
+
+const isTimeToJoinCall = (date, time) => {
+  try {
+    const now = new Date();
+    const apptDate = new Date(date);
+    const sameDay =
+      now.getDate() === apptDate.getDate() &&
+      now.getMonth() === apptDate.getMonth() &&
+      now.getFullYear() === apptDate.getFullYear();
+    if (!sameDay) return false;
+    const [hours, minutes] = time.split(":").map(Number);
+    const appointmentTime = new Date();
+    appointmentTime.setHours(hours, minutes, 0);
+    const diffInMinutes = (appointmentTime - now) / (1000 * 60);
+    return diffInMinutes <= 20 && diffInMinutes >= -30;
+  } catch (err) {
+    console.error("Error in isTimeToJoinCall:", err);
+    return false;
+  }
+};
+
+const formatDate = (date) =>
+  new Date(date).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
 const PatientAppointments = () => {
   const { user, userData } = useAuth();
   const { error: showError } = useToast();
-  const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,20 +86,12 @@ const PatientAppointments = () => {
   const [fetchError, setFetchError] = useState(null);
 
   useEffect(() => {
-    // Redirect if not logged in or not a patient
-    if (!user || userData?.type !== "patient") {
-      console.log("first");
-      //   navigate("/");
-      return;
-    }
+    if (!user || userData?.type !== "patient") return;
 
     const fetchAppointments = async () => {
       try {
         setFetchError(null);
-
-        // Make sure we have some identifier for the patient
         if (!user?.email) {
-          console.log("No patient email available");
           if (fetchAttempt < 3) {
             setTimeout(() => setFetchAttempt((prev) => prev + 1), 1000);
           } else {
@@ -40,23 +102,12 @@ const PatientAppointments = () => {
           }
           return;
         }
-
-        // Use email as the most reliable identifier
-        const patientIdentifier = user.email;
-        console.log(
-          "Fetching appointments for patient email:",
-          patientIdentifier
-        );
-
         const response = await axios.get(
-          `${API_URL}/api/appointments/patient/${patientIdentifier}`
+          `${API_URL}/api/appointments/patient/${user.email}`
         );
-
         if (response.data.success) {
-          console.log("Appointments fetched:", response.data.appointments);
           setAppointments(response.data.appointments);
         } else {
-          console.log("No success in response:", response.data);
           setFetchError("Failed to get appointment data");
         }
       } catch (err) {
@@ -69,569 +120,263 @@ const PatientAppointments = () => {
     };
 
     fetchAppointments();
-  }, [user, userData, fetchAttempt, API_URL, navigate, showError]);
+  }, [user, userData, fetchAttempt, showError]);
 
-  // Check if appointment is today and upcoming (not in the past)
-  const isUpcomingToday = (date, time) => {
-    try {
-      const today = new Date();
-      // Force converting to Date object if it's a string
-      const apptDate = new Date(date);
-
-      console.log("Checking appointment:", { date, time });
-      console.log("Today:", today.toLocaleDateString());
-      console.log("Appointment date:", apptDate.toLocaleDateString());
-
-      // Check if same day
-      if (
-        today.getDate() === apptDate.getDate() &&
-        today.getMonth() === apptDate.getMonth() &&
-        today.getFullYear() === apptDate.getFullYear()
-      ) {
-        // Parse appointment time
-        const [hours, minutes] = time.split(":").map(Number);
-        const apptTime = new Date();
-        apptTime.setHours(hours, minutes, 0);
-
-        const currentTime = new Date();
-
-        // Calculate time difference in minutes
-        const diffInMinutes = Math.floor(
-          (apptTime - currentTime) / (1000 * 60)
-        );
-
-        console.log("Appointment time check:", {
-          apptTime: apptTime.toLocaleTimeString(),
-          currentTime: currentTime.toLocaleTimeString(),
-          timeDifferenceMinutes: diffInMinutes,
-          isUpcoming: diffInMinutes > -15,
-        });
-
-        // Check if appointment is upcoming or within 15 minutes after start time
-        // This allows appointments that just started to still be shown
-        return diffInMinutes > -15;
-      }
-
-      return false;
-    } catch (error) {
-      console.error("Error in isUpcomingToday:", error);
-      return false;
-    }
-  };
-
-  // Check if appointment is in the future (including today)
-  const isFuture = (date) => {
-    try {
-      // Use the current date without time
-      const today = new Date();
-      const todayDate = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate()
+  const { todayAppts, upcomingAppts, pastAppts } = useMemo(() => {
+    const valid = appointments.filter(
+      (appt) =>
+        appt &&
+        appt.doctorId &&
+        (appt.doctorId._id || typeof appt.doctorId === "string")
+    );
+    const past = valid.filter((a) => isPast(a.date, a.time));
+    const pastIds = new Set(past.map((a) => a._id));
+    const today = new Date();
+    const todayList = valid.filter((a) => {
+      if (pastIds.has(a._id)) return false;
+      const d = new Date(a.date);
+      return (
+        today.getDate() === d.getDate() &&
+        today.getMonth() === d.getMonth() &&
+        today.getFullYear() === d.getFullYear()
       );
-
-      // Ensure date is properly formatted
-      const apptDate = new Date(date);
-      const appointmentDate = new Date(
-        apptDate.getFullYear(),
-        apptDate.getMonth(),
-        apptDate.getDate()
-      );
-
-      // Check if date is today or in the future
-      const result = appointmentDate >= todayDate;
-      console.log("Future check:", {
-        date,
-        today: todayDate.toLocaleDateString(),
-        apptDate: appointmentDate.toLocaleDateString(),
-        isFuture: result,
-      });
-
-      return result;
-    } catch (error) {
-      console.error("Error in isFuture:", error);
-      return false;
-    }
-  };
-
-  // Check if an appointment is in the past (either past date or past time today)
-  const isPast = (date, time) => {
-    try {
-      const today = new Date();
-      const apptDate = new Date(date);
-
-      // Compare dates without time first
-      const todayDate = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate()
-      );
-      const appointmentDate = new Date(
-        apptDate.getFullYear(),
-        apptDate.getMonth(),
-        apptDate.getDate()
-      );
-
-      // If the date is in the past, it's definitely a past appointment
-      if (appointmentDate < todayDate) {
-        console.log(`Appointment date ${date} is in the past`);
-        return true;
-      }
-
-      // If today, check if the time has passed
-      if (appointmentDate.getTime() === todayDate.getTime()) {
-        // Parse appointment time
-        const [hours, minutes] = time.split(":").map(Number);
-        const apptTimeToday = new Date(
+    });
+    const todayIds = new Set(todayList.map((a) => a._id));
+    const upcoming = valid
+      .filter((a) => {
+        if (pastIds.has(a._id) || todayIds.has(a._id)) return false;
+        const todayDateOnly = new Date(
           today.getFullYear(),
           today.getMonth(),
-          today.getDate(),
-          hours,
-          minutes
+          today.getDate()
         );
-
-        // If appointment time is more than 15 minutes in the past, consider it a past appointment
-        const isPastTime =
-          apptTimeToday.getTime() - today.getTime() < -15 * 60 * 1000;
-        console.log(
-          `Today's appointment at ${time} is ${
-            isPastTime ? "past" : "not past"
-          }`
+        const apptDate = new Date(a.date);
+        const apptDateOnly = new Date(
+          apptDate.getFullYear(),
+          apptDate.getMonth(),
+          apptDate.getDate()
         );
-        return isPastTime;
-      }
+        return apptDateOnly > todayDateOnly;
+      })
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
 
-      return false;
-    } catch (error) {
-      console.error("Error in isPast:", error);
-      return false;
-    }
-  };
-
-  // Check if it's time to enable the Join Video Call button (20 minutes before appointment time)
-  const isTimeToJoinCall = (date, time) => {
-    try {
-      const now = new Date();
-      const apptDate = new Date(date);
-
-      // Check if it's the same day
-      const isSameDay =
-        now.getDate() === apptDate.getDate() &&
-        now.getMonth() === apptDate.getMonth() &&
-        now.getFullYear() === apptDate.getFullYear();
-
-      if (!isSameDay) return false;
-
-      // Parse appointment time
-      const [hours, minutes] = time.split(":").map(Number);
-      const appointmentTime = new Date();
-      appointmentTime.setHours(hours, minutes, 0);
-
-      // Calculate time difference in minutes
-      const diffInMinutes = (appointmentTime - now) / (1000 * 60);
-
-      // Allow joining 20 minutes before the appointment time and until 30 minutes after
-      const canJoin = diffInMinutes <= 20 && diffInMinutes >= -30;
-
-      console.log(
-        `Join button for ${time}: ${diffInMinutes.toFixed(
-          1
-        )} minutes until appointment, canJoin: ${canJoin}`
-      );
-
-      return canJoin;
-    } catch (error) {
-      console.error("Error in isTimeToJoinCall:", error);
-      return false;
-    }
-  };
+    return {
+      todayAppts: todayList,
+      upcomingAppts: upcoming,
+      pastAppts: past.sort((a, b) => new Date(b.date) - new Date(a.date)),
+    };
+  }, [appointments]);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      <div className="min-h-[60vh] grid place-items-center">
+        <div className="h-10 w-10 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user || userData?.type !== "patient") {
+    return (
+      <div className="min-h-[60vh] grid place-items-center px-4">
+        <Card className="p-8 max-w-md text-center">
+          <div className="mx-auto h-11 w-11 rounded-2xl bg-slate-100 text-slate-400 grid place-items-center mb-3">
+            <Icon name="calendar" size={20} />
+          </div>
+          <div className="text-[16px] font-semibold text-slate-900">
+            Patient appointments
+          </div>
+          <p className="mt-1 text-[13px] text-slate-500">
+            This page is for patients only.
+          </p>
+        </Card>
       </div>
     );
   }
 
   if (fetchError) {
     return (
-      <div className="container mx-auto px-4 py-8 mt-16">
-        {/* <h1 className="text-3xl font-bold mb-8">My Appointments</h1> */}
-        <div className="bg-red-50 p-4 rounded-md border border-red-200">
-          <p className="text-red-600">{fetchError}</p>
-          <button
-            onClick={() => setFetchAttempt((prev) => prev + 1)}
-            className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-          >
-            Try Again
-          </button>
-        </div>
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 fade-in">
+        <Card className="p-8 text-center">
+          <div className="mx-auto h-11 w-11 rounded-2xl bg-rose-50 text-rose-600 grid place-items-center mb-3">
+            <Icon name="x" size={20} />
+          </div>
+          <div className="text-[16px] font-semibold text-slate-900">
+            We couldn't load your appointments
+          </div>
+          <p className="mt-1 text-[13px] text-slate-500">{fetchError}</p>
+          <div className="mt-5">
+            <Button
+              variant="primary"
+              onClick={() => setFetchAttempt((prev) => prev + 1)}
+            >
+              <Icon name="zap" size={14} />
+              Try again
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
 
-  // Debug the appointments data
-  console.log("All appointments:", appointments);
-
-  // Filter out appointments with invalid doctor IDs
-  const validAppointments = appointments.filter(
-    (appt) =>
-      appt &&
-      appt.doctorId &&
-      (appt.doctorId._id || typeof appt.doctorId === "string")
-  );
-  console.log("Valid appointments:", validAppointments.length);
-
-  // First identify past appointments
-  const pastAppointments = validAppointments.filter((appt) =>
-    isPast(appt.date, appt.time)
-  );
-  console.log("Past appointments after filter:", pastAppointments);
-
-  // Store past appointment IDs for easy lookup
-  const pastAppointmentIds = new Set(pastAppointments.map((appt) => appt._id));
-
-  // Today's appointments (upcoming today and not in past)
-  const todayAppointments = validAppointments.filter((appt) => {
-    // Skip if it's already classified as past
-    if (pastAppointmentIds.has(appt._id)) return false;
-
-    // Check if the appointment is today
-    const today = new Date();
-    const apptDate = new Date(appt.date);
-
-    return (
-      today.getDate() === apptDate.getDate() &&
-      today.getMonth() === apptDate.getMonth() &&
-      today.getFullYear() === apptDate.getFullYear()
-    );
-  });
-  console.log("Today's appointments after filter:", todayAppointments);
-
-  // Today's appointment IDs for easy lookup
-  const todayAppointmentIds = new Set(
-    todayAppointments.map((appt) => appt._id)
-  );
-
-  // Get appointment dates that are truly future (not today and not past)
-  const upcomingAppointments = validAppointments.filter((appt) => {
-    try {
-      // Skip if it's already classified as past or today
-      if (
-        pastAppointmentIds.has(appt._id) ||
-        todayAppointmentIds.has(appt._id)
-      ) {
-        return false;
-      }
-
-      // Convert to date objects for comparison
-      const today = new Date();
-      const todayDateOnly = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate()
-      );
-
-      // Parse the appointment date
-      const apptDate = new Date(appt.date);
-      const apptDateOnly = new Date(
-        apptDate.getFullYear(),
-        apptDate.getMonth(),
-        apptDate.getDate()
-      );
-
-      // Check if it's a future date (not today)
-      const isFutureDate = apptDateOnly > todayDateOnly;
-
-      // Debug logging
-      console.log(`Appointment date check for ${appt.date}:`, {
-        date: appt.date,
-        parsedDate: apptDate.toISOString(),
-        isFutureDate,
-        shouldShowInUpcoming: isFutureDate,
-      });
-
-      return isFutureDate;
-    } catch (error) {
-      console.error("Error filtering upcoming appointment:", error);
-      return false;
-    }
-  });
-  console.log("Upcoming appointments after filter:", upcomingAppointments);
+  const totalValid = todayAppts.length + upcomingAppts.length + pastAppts.length;
 
   return (
-    <div className="container mx-auto px-4 py-8 mt-16">
-      {/* <h1 className="text-3xl font-bold mb-8">My Appointments</h1> */}
-
-      {validAppointments.length === 0 ? (
-        <div className="text-center py-8">
-          <p className="text-lg text-gray-600 mb-4">
-            You don't have any appointments scheduled.
-          </p>
-          <Link
-            to="/doctors"
-            className="inline-block px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-          >
-            Find a Doctor
+    <div className="min-h-full bg-slate-50">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 fade-in">
+        <div className="mb-8 flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+              Schedule
+            </div>
+            <h1 className="font-display text-[32px] sm:text-[40px] tracking-tight text-slate-900">
+              My appointments
+            </h1>
+            <p className="mt-1 text-[14px] text-slate-500">
+              {totalValid > 0
+                ? `${totalValid} appointment${totalValid === 1 ? "" : "s"} on record`
+                : "Nothing scheduled just yet"}
+            </p>
+          </div>
+          <Link to="/doctors">
+            <Button variant="primary">
+              <Icon name="stethoscope" size={14} />
+              Book new
+            </Button>
           </Link>
         </div>
-      ) : (
-        <div className="space-y-8">
-          {/* Today's Appointments */}
-          <section>
-            <h2 className="text-xl font-semibold mb-4">Today's Appointments</h2>
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              {todayAppointments.length > 0 ? (
-                <ul className="divide-y divide-gray-200">
-                  {todayAppointments.map((appointment) => (
-                    <li key={appointment._id} className="p-4 hover:bg-gray-50">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="font-medium text-lg">
-                            Dr. {appointment.doctorId.name}
-                          </p>
-                          <p className="text-sm text-gray-500">
-                            {appointment.doctorId.specialization}
-                          </p>
-                          <div className="mt-2 space-y-1">
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Time:</span>{" "}
-                              {appointment.time}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Type:</span>{" "}
-                              {appointment.type}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Status:</span>{" "}
-                              <span
-                                className={`
-                                  ${
-                                    appointment.status === "Pending"
-                                      ? "text-yellow-600"
-                                      : appointment.status === "Accepted"
-                                      ? "text-green-600"
-                                      : appointment.status === "Completed"
-                                      ? "text-blue-600"
-                                      : "text-red-600"
-                                  }
-                                `}
-                              >
-                                {appointment.status}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
 
-                        <div className="flex flex-col space-y-2">
-                          {appointment.type === "Online" &&
-                            (appointment.status === "Accepted" ||
-                              appointment.status === "Rescheduled") &&
-                            isTimeToJoinCall(
-                              appointment.date,
-                              appointment.time
-                            ) && (
-                              <Link
-                                to={`/video-consultation/${appointment._id}`}
-                                className="px-4 py-2 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors flex items-center justify-center"
-                              >
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  className="h-4 w-4 mr-1"
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                                  />
-                                </svg>
-                                Join Video Call
-                              </Link>
-                            )}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="p-4 text-gray-500">
-                  No appointments scheduled for today.
-                </p>
-              )}
+        {totalValid === 0 ? (
+          <Card className="p-10 text-center">
+            <div className="mx-auto h-12 w-12 rounded-2xl bg-slate-100 grid place-items-center text-slate-400 mb-3">
+              <Icon name="calendar" size={22} />
             </div>
-          </section>
-
-          {/* Upcoming Appointments */}
-          <section>
-            <h2 className="text-xl font-semibold mb-4">
-              Upcoming Appointments
-            </h2>
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              {upcomingAppointments.length > 0 ? (
-                <ul className="divide-y divide-gray-200">
-                  {upcomingAppointments
-                    .sort((a, b) => new Date(a.date) - new Date(b.date))
-                    .map((appointment) => (
-                      <li
-                        key={appointment._id}
-                        className="p-4 hover:bg-gray-50"
-                      >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <p className="font-medium text-lg">
-                              Dr. {appointment.doctorId.name}
-                            </p>
-                            <p className="text-sm text-gray-500">
-                              {appointment.doctorId.specialization}
-                            </p>
-                            <div className="mt-2 space-y-1">
-                              <p className="text-sm text-gray-600">
-                                <span className="font-medium">Date:</span>{" "}
-                                {new Date(appointment.date).toLocaleDateString(
-                                  "en-US",
-                                  {
-                                    year: "numeric",
-                                    month: "numeric",
-                                    day: "numeric",
-                                  }
-                                )}
-                              </p>
-                              <p className="text-sm text-gray-600">
-                                <span className="font-medium">Time:</span>{" "}
-                                {appointment.time}
-                              </p>
-                              <p className="text-sm text-gray-600">
-                                <span className="font-medium">Type:</span>{" "}
-                                {appointment.type}
-                              </p>
-                              <p className="text-sm text-gray-600">
-                                <span className="font-medium">Status:</span>{" "}
-                                <span
-                                  className={`
-                                  ${
-                                    appointment.status === "Pending"
-                                      ? "text-yellow-600"
-                                      : appointment.status === "Accepted"
-                                      ? "text-green-600"
-                                      : appointment.status === "Completed"
-                                      ? "text-blue-600"
-                                      : "text-red-600"
-                                  }
-                                `}
-                                >
-                                  {appointment.status}
-                                </span>
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-col space-y-2">
-                            {appointment.type === "Online" &&
-                              (appointment.status === "Accepted" ||
-                                appointment.status === "Rescheduled") &&
-                              isTimeToJoinCall(
-                                appointment.date,
-                                appointment.time
-                              ) && (
-                                <Link
-                                  to={`/video-consultation/${appointment._id}`}
-                                  className="px-4 py-2 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors flex items-center justify-center"
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="h-4 w-4 mr-1"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke="currentColor"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                                    />
-                                  </svg>
-                                  Join Video Call
-                                </Link>
-                              )}
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p className="p-4 text-gray-500">
-                  No upcoming appointments scheduled.
-                </p>
-              )}
+            <div className="text-[16px] font-semibold text-slate-900">
+              No appointments yet
             </div>
-          </section>
-
-          {/* Past Appointments */}
-          <section>
-            <h2 className="text-xl font-semibold mb-4">Past Appointments</h2>
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              {pastAppointments.length > 0 ? (
-                <ul className="divide-y divide-gray-200">
-                  {pastAppointments
-                    .sort((a, b) => new Date(b.date) - new Date(a.date)) // Most recent first
-                    .map((appointment) => (
-                      <li
-                        key={appointment._id}
-                        className="p-4 hover:bg-gray-50"
-                      >
-                        <div>
-                          <p className="font-medium text-lg">
-                            Dr. {appointment.doctorId.name}
-                          </p>
-                          <p className="text-sm text-gray-500">
-                            {appointment.doctorId.specialization}
-                          </p>
-                          <div className="mt-2 space-y-1">
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Date:</span>{" "}
-                              {new Date(appointment.date).toLocaleDateString(
-                                "en-US",
-                                {
-                                  year: "numeric",
-                                  month: "numeric",
-                                  day: "numeric",
-                                }
-                              )}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Time:</span>{" "}
-                              {appointment.time}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Type:</span>{" "}
-                              {appointment.type}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                              <span className="font-medium">Status:</span>{" "}
-                              <span className="text-gray-600">
-                                {appointment.status}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p className="p-4 text-gray-500">No past appointments found.</p>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
+            <p className="mt-1 text-[13px] text-slate-500 max-w-sm mx-auto">
+              Browse specialists matched to your care path and book your first
+              session.
+            </p>
+            <Link to="/doctors" className="mt-5 inline-block">
+              <Button variant="primary">
+                <Icon name="stethoscope" size={14} />
+                Find a doctor
+              </Button>
+            </Link>
+          </Card>
+        ) : (
+          <div className="space-y-8">
+            <AppointmentSection
+              title="Today"
+              empty="Nothing on today's schedule."
+              items={todayAppts}
+            />
+            <AppointmentSection
+              title="Upcoming"
+              empty="No upcoming appointments yet."
+              items={upcomingAppts}
+            />
+            <AppointmentSection
+              title="Past"
+              empty="No past appointments to show."
+              items={pastAppts}
+              isPastSection
+            />
+          </div>
+        )}
+      </main>
     </div>
   );
 };
+
+function AppointmentSection({ title, empty, items, isPastSection = false }) {
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
+        <span className="text-[11px] uppercase tracking-wider text-slate-400">
+          {items.length} {items.length === 1 ? "appt" : "appts"}
+        </span>
+      </div>
+      {items.length === 0 ? (
+        <Card className="p-5 text-[13px] text-slate-500">{empty}</Card>
+      ) : (
+        <div className="space-y-3">
+          {items.map((appt) => (
+            <AppointmentRow key={appt._id} appt={appt} muted={isPastSection} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AppointmentRow({ appt, muted = false }) {
+  const statusVariant = STATUS_VARIANT[appt.status] || "default";
+  const doctorName = appt.doctorId?.name || "Doctor";
+  const specialization = appt.doctorId?.specialization || "Specialist";
+  const canJoinVideo =
+    appt.type === "Online" &&
+    (appt.status === "Accepted" || appt.status === "Rescheduled") &&
+    isTimeToJoinCall(appt.date, appt.time);
+
+  return (
+    <Card
+      className={`p-4 sm:p-5 ${muted ? "opacity-70" : ""}`}
+    >
+      <div className="flex items-start gap-4">
+        <Avatar name={doctorName} size={48} ring />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <div className="text-[15px] font-semibold text-slate-900 truncate">
+                Dr. {doctorName}
+              </div>
+              <div className="text-[12px] text-slate-500 capitalize truncate">
+                {specialization}
+              </div>
+            </div>
+            <Badge variant={statusVariant}>{appt.status}</Badge>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-[12px]">
+            <Detail icon="calendar" label="Date" value={formatDate(appt.date)} />
+            <Detail icon="clock" label="Time" value={appt.time} />
+            <Detail
+              icon={appt.type === "Online" ? "video" : "pin"}
+              label="Type"
+              value={appt.type}
+            />
+          </div>
+
+          {canJoinVideo && (
+            <div className="mt-4">
+              <Link to={`/video-consultation/${appt._id}`}>
+                <Button variant="primary" size="sm">
+                  <Icon name="video" size={14} />
+                  Join video call
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Detail({ icon, label, value }) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+        <Icon name={icon} size={11} />
+        {label}
+      </div>
+      <div className="mt-0.5 text-[13px] font-medium text-slate-900">
+        {value}
+      </div>
+    </div>
+  );
+}
 
 export default PatientAppointments;

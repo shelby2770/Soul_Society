@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext } from "react";
 import { Toaster, toast as hotToast } from "react-hot-toast";
 
 const ToastContext = createContext();
@@ -12,13 +12,7 @@ export const useToast = () => {
 };
 
 export const ToastProvider = ({ children }) => {
-  const [toasts, setToasts] = useState([]);
-
   const addToast = (message, type = "success") => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-
-    // Also use react-hot-toast for immediate feedback
     if (type === "success") {
       hotToast.success(message);
     } else if (type === "error") {
@@ -26,11 +20,6 @@ export const ToastProvider = ({ children }) => {
     } else {
       hotToast(message);
     }
-
-    // Remove toast after 3 seconds
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 3000);
   };
 
   const success = (message) => addToast(message, "success");
